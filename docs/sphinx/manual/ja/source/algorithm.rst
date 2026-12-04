@@ -118,6 +118,10 @@ PIスコアは、現在得られている :math:`y` の最大値 :math:`y_{\max}
    多目的最適化( ``discrete_multi`` / ``range_multi`` )では、callableは
    ``score(predictor_list, training, test, pareto)`` として呼び出されます。
    組み込みクラスは ``physbo.search.score_multi`` にあります。
+   Thompson sampling( ``"TS"`` )が使えるのは ``discrete_multi`` だけです。
+   多目的のThompson samplingは、候補点の集合の上で事後サンプルのパレートフロントを求め、その中から1点を選びます。
+   ``range_multi`` はスコアを1点ずつ評価するため、 ``range_multi`` の ``bayes_search`` に指定すると ``ValueError`` になります。
+   連続空間では ``"EHVI"`` か ``"HVPI"`` を使うか、 ``range_unified`` で ``physbo.search.unify.ParEGO`` と ``score="TS"`` を組み合わせてください。
 
 
 - ステップ３：実験
