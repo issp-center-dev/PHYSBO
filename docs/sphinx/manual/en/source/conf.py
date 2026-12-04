@@ -43,7 +43,7 @@ author = "PHYSBO developers"
 # The short X.Y version.
 version = "3.3"
 # The full version, including alpha/beta/rc tags.
-release = "3.3-dev"
+release = "3.3.0"
 
 # for jupyter-notebook
 
