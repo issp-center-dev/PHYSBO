@@ -20,6 +20,7 @@ import io
 import os
 import pathlib
 import pickle
+import struct
 import warnings
 import zipfile
 
@@ -897,7 +898,7 @@ def test_load_refuses_what_is_not_an_archive(kind, tmp_path):
         history.load(array)
     empty = str(tmp_path / "empty")
     open(empty, "wb").close()
-    with pytest.raises(ValueError, match="empty is n(ot|either) an archive of numpy"):
+    with pytest.raises(ValueError, match="empty is empty$"):
         history.load(empty)
     text = str(tmp_path / "text")
     with open(text, "w") as f:
@@ -926,14 +927,59 @@ def damaged_archives(kind, directory):
     stored = io.BytesIO()
     np.savez(stored, **history._saved_arrays())
     changed = bytearray(stored.getvalue())
-    changed[changed.index(b"fx.npy") + 150] ^= 0xFF
+    start, size = _array_in_archive(bytes(changed), "fx.npy", history.fx)
+    changed[start + size // 2] ^= 0xFF
+
+    # the record of the first entry in the directory at the end of the
+    # archive: its flags are 8 bytes in, its compression method 10
+    record = content.index(b"PK\x01\x02")
+    encrypted = bytearray(content)
+    encrypted[record + 8] ^= 0x01
+    method = bytearray(content)
+    method[record + 10] ^= 0x63
     return {
         "cut in the middle": content[0 : len(content) // 2],
         "cut by a few bytes": content[0:-5],
         "only its first bytes": content[0:4],
         "a byte of an array changed": bytes(changed),
+        "an entry marked as encrypted": bytes(encrypted),
+        "an entry with an unknown compression method": bytes(method),
         "something else that starts like one": b"PK\x03\x04 and nothing of the kind",
     }
+
+
+def _array_in_archive(content, name, array):
+    """Where the bytes of ``array`` are in an archive written by numpy.savez
+    (without compression) under ``name``: their offset and their number."""
+    # the first occurrence of the name is in the header of the entry, which
+    # ends with the lengths of the name and of the extra field before it
+    at = content.index(name.encode())
+    name_length, extra_length = struct.unpack("<HH", content[at - 4 : at])
+    npy = at + name_length + extra_length
+    assert content[npy : npy + 6] == b"\x93NUMPY"
+    # the header of the array: its length is 2 bytes in version 1, else 4
+    if content[npy + 6] == 1:
+        start = npy + 10 + struct.unpack("<H", content[npy + 8 : npy + 10])[0]
+    else:
+        start = npy + 12 + struct.unpack("<I", content[npy + 8 : npy + 12])[0]
+    size = array.nbytes
+    assert size > 0
+    assert content[start : start + size] == array.tobytes()
+    return start, size
+
+
+def test_damaged_archives_fail_in_different_ways(tmp_path):
+    # what load has to bring to one error: the damages are of different
+    # kinds for zipfile and numpy
+    errors = set()
+    for content in damaged_archives("discrete", str(tmp_path)).values():
+        try:
+            with np.load(io.BytesIO(content)) as archive:
+                for name in archive.files:
+                    archive[name]
+        except Exception as error:
+            errors.add(type(error))
+    assert {zipfile.BadZipFile, RuntimeError, NotImplementedError} <= errors
 
 
 @pytest.mark.parametrize("as_open_file", [False, True])
@@ -999,10 +1045,64 @@ def test_load_of_a_file_that_cannot_be_opened(kind, tmp_path):
 def test_load_from_an_open_file_that_is_not_an_archive(kind, tmp_path):
     history = written(kind)
     state = state_of(history, kind)
-    for content in (b"", b"not a history\n", pickle.dumps({"num_runs": 0})):
-        with pytest.raises(ValueError, match="is not an archive of numpy"):
+    for content in (b"not a history\n", pickle.dumps({"num_runs": 0})):
+        with pytest.raises(
+            ValueError, match="^the open file is not an archive of numpy"
+        ):
             history.load(io.BytesIO(content))
     assert_same_state(history, kind, state)
+
+
+@pytest.mark.parametrize("kind", D.KINDS)
+def test_messages_of_load_name_an_open_file(kind, tmp_path):
+    history = written(kind)
+    state = state_of(history, kind)
+
+    # a file with a name is called by it, not by how Python prints the object
+    text = str(tmp_path / "text.txt")
+    with open(text, "w") as f:
+        f.write("not a history\n")
+    with open(text, "rb") as f:
+        with pytest.raises(ValueError) as refused:
+            history.load(f)
+    assert str(refused.value).startswith(text + " is not an archive of numpy")
+    assert "<_io" not in str(refused.value)
+
+    # one without a name, for each kind of refusal
+    other = io.BytesIO()
+    with zipfile.ZipFile(other, "w") as archive:
+        archive.writestr("readme.txt", "not a history")
+    damaged = damaged_archives(kind, str(tmp_path))["cut by a few bytes"]
+    for content, message in [
+        (b"not a history\n", "the open file is not an archive of numpy"),
+        (damaged, "the open file is a damaged archive of numpy"),
+        (other.getvalue(), "the open file is not the file of a history"),
+    ]:
+        with pytest.raises(ValueError, match="^" + message):
+            history.load(io.BytesIO(content))
+    assert_same_state(history, kind, state)
+
+
+@pytest.mark.parametrize("kind", D.KINDS)
+def test_load_from_an_open_file_at_its_end(kind):
+    # a buffer that was just written holds a sound archive, and stands at
+    # its end
+    history = written(kind)
+    buffer = io.BytesIO()
+    if D.is_multi(kind):
+        history.save(buffer)
+    else:
+        np.savez_compressed(buffer, **history._saved_arrays())
+    loaded = D.new_history(kind)
+    with pytest.raises(ValueError, match=r"read to its end \(call seek\(0\)"):
+        loaded.load(buffer)
+    assert loaded.total_num_search == 0
+    buffer.seek(0)
+    loaded.load(buffer)
+    assert_same_pickled_state(loaded, history)
+
+    with pytest.raises(ValueError, match="^the open file is empty"):
+        D.new_history(kind).load(io.BytesIO(b""))
 
     # a file that is read from where it stands
     buffer = io.BytesIO()

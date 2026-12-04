@@ -103,8 +103,31 @@ def _grown(array, rows):
     return grown
 
 
-#: what reading an archive of numpy fails with when the file is damaged
-_UNREADABLE_ARCHIVE = (zipfile.BadZipFile, zlib.error, EOFError, ValueError)
+#: What reading an archive of numpy fails with when the file is damaged.
+#: zipfile raises BadZipFile for most damage, but a RuntimeError for an entry
+#: marked as encrypted and a NotImplementedError for one with a compression
+#: method it does not know; zlib and numpy raise the others for what they are
+#: given. An OSError here comes from reading a file that is already open.
+_UNREADABLE_ARCHIVE = (
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,
+    ValueError,
+    RuntimeError,
+    NotImplementedError,
+    OSError,
+)
+
+
+def _called(file):
+    """What a message calls the file given to ``load``: its name, the name of
+    an open file that has one, or "the open file"."""
+    if isinstance(file, (str, bytes, os.PathLike)):
+        return file
+    name = getattr(file, "name", None)
+    if isinstance(name, (str, bytes, os.PathLike)):
+        return name
+    return "the open file"
 
 
 def _numbers(values, name, kinds="fiu", what="numbers"):
@@ -374,7 +397,8 @@ class _HistoryBase:
             not an archive of numpy, or a damaged or empty one), or is not
             that of a history of this kind (an entry is missing, or the
             arrays do not have the shape of this history). The message
-            names the file, and the history is left as it was.
+            names the file (an open file by its name, if it has one), and
+            the history is left as it was.
         OSError
             If the file cannot be opened (``FileNotFoundError`` if there is
             none).
@@ -418,7 +442,7 @@ class _HistoryBase:
         except (KeyError, ValueError, TypeError) as error:
             what = f"no entry {error}" if isinstance(error, KeyError) else str(error)
             raise ValueError(
-                f"{filename} is not the file of a history of this kind"
+                f"{_called(filename)} is not the file of a history of this kind"
                 f" ({type(self).__module__}.{type(self).__name__}): {what}"
             ) from None
 
@@ -443,15 +467,16 @@ class _HistoryBase:
         ------
         ValueError
             If the file is not an archive of numpy (or, for the classes that
-            saved them, a pickle of an earlier version), or is one that
-            cannot be read to its end. The message names the file.
+            saved them, a pickle of an earlier version), is empty, or is an
+            archive that cannot be read. The message names the file (an
+            open file by its name, if it has one).
         OSError
             If the file cannot be opened (``FileNotFoundError`` if there is
             none), as ``open`` raises it.
         """
         if not isinstance(filename, (str, bytes, os.PathLike)):
             # an open file, which is read from where it stands
-            return self._read_open(filename, filename, pickles=False)
+            return self._read_open(filename, pickles=False, given_open=True)
 
         path = os.fspath(filename)
         suffix = b".npz" if isinstance(path, bytes) else ".npz"
@@ -460,28 +485,42 @@ class _HistoryBase:
         # opened here and not by numpy, which leaves a file it cannot read
         # open
         with open(path, "rb") as f:
-            return self._read_open(f, filename, pickles=self._loads_pickles)
+            return self._read_open(
+                f, pickles=self._loads_pickles, given_open=False, called=filename
+            )
 
     @staticmethod
-    def _read_open(f, filename, pickles):
-        """The entries of the open file ``f``; ``filename`` is what the
-        messages call it, and ``pickles`` whether a pickle of an earlier
-        version is read as well."""
+    def _read_open(f, pickles, given_open, called=None):
+        """The entries of the open file ``f``. ``pickles`` says whether a
+        pickle of an earlier version is read as well, ``given_open`` whether
+        the file was given to ``load`` open, and ``called`` what the messages
+        call it (by default, what :func:`_called` makes of ``f``)."""
+        if called is None:
+            called = _called(f)
         # an archive of numpy is a zip file
         start = f.tell()
-        is_archive = f.read(2) == b"PK"
+        head = f.read(2)
         f.seek(start)
 
-        if not is_archive:
+        if head == b"":
+            if given_open:
+                # a valid archive, perhaps, that was just written or read
+                raise ValueError(
+                    f"{called} is empty, or has been read to its end (call"
+                    " seek(0) on it to load it from its beginning)"
+                )
+            raise ValueError(f"{called} is empty")
+
+        if head != b"PK":
             if not pickles:
                 raise ValueError(
-                    f"{filename} is not an archive of numpy (.npz), as save writes"
+                    f"{called} is not an archive of numpy (.npz), as save writes"
                 )
             try:
                 return pickle.load(f)
             except Exception as error:
                 raise ValueError(
-                    f"{filename} is neither an archive of numpy (.npz),"
+                    f"{called} is neither an archive of numpy (.npz),"
                     " as save writes, nor a pickle of an earlier"
                     f" version: {error}"
                 ) from error
@@ -493,7 +532,7 @@ class _HistoryBase:
                 return {name: archive[name] for name in archive.files}
         except _UNREADABLE_ARCHIVE as error:
             raise ValueError(
-                f"{filename} is a damaged archive of numpy (.npz):"
+                f"{called} is a damaged archive of numpy (.npz):"
                 f" {type(error).__name__}: {error}"
             ) from error
 
