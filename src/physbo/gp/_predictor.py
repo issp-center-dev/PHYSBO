@@ -193,7 +193,7 @@ class Predictor(physbo.predictor.BasePredictor):
 
         Returns
         -------
-        physbo.gp.core._model.FunctionSample
+        physbo.gp.core.FunctionSample
             Opaque, pickleable function sample.
 
         Notes
@@ -207,6 +207,8 @@ class Predictor(physbo.predictor.BasePredictor):
         availability is checked; other custom kernels have no moment
         guarantees unless they satisfy this contract.
         """
+        if self.model.prior.cov.num_dim is None:
+            self.model.prior.cov.num_dim = training.X.shape[1]
         if self.model.stats is None or (
             isinstance(self.model.stats, tuple) and len(self.model.stats) == 0
         ):
@@ -220,7 +222,7 @@ class Predictor(physbo.predictor.BasePredictor):
 
         Parameters
         ----------
-        sample: physbo.gp.core._model.FunctionSample
+        sample: physbo.gp.core.FunctionSample
             Opaque value returned by draw_function_sample.
         training: physbo.Variable
             Training inputs X of shape (n, d) used to draw the sample.
@@ -235,9 +237,7 @@ class Predictor(physbo.predictor.BasePredictor):
         Notes
         -----
         Requires the same model parameters and training inputs as at draw
-        time, exact inference, a Gaussian likelihood, and a constant prior
-        mean. The kernel must satisfy the rand_expans feature shapes and
-        expected-inner-product contract described in draw_function_sample.
+        time, including the kernel parameters and constant prior mean.
         Prepared statistics are not needed to evaluate.
         """
         return self.model.evaluate_function_sample(sample, training.X, test.X)

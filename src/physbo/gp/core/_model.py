@@ -456,7 +456,8 @@ class Model:
         theta = rng.standard_normal(num_basis)
         # Omitting jitter here would underestimate the posterior covariance
         # because the prepared Cholesky factor includes it.
-        eps = np.sqrt(self.lik.trans_params() ** 2 + 1e-8) * rng.standard_normal(
+        lik_params, _ = self.decomp_params()
+        eps = np.sqrt(self.lik.trans_params(lik_params) ** 2 + 1e-8) * rng.standard_normal(
             X.shape[0]
         )
         U, a = self.stats
@@ -486,10 +487,8 @@ class Model:
         Notes
         -----
         Requires the same training inputs and model parameters used to draw
-        the sample, exact inference, a Gaussian likelihood, and a constant
-        prior mean. The kernel's random features must have expected inner
-        products equal to get_cov; see draw_function_sample for the
-        rand_expans contract. Prepared statistics are not needed to evaluate.
+        the sample, including the kernel parameters and constant prior
+        mean. Prepared statistics are not needed to evaluate.
         """
         basis = blm.basis.Fourier(sample.basis_params)
         return (

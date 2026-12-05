@@ -6,7 +6,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from ._prior import Prior
+from ._model import FunctionSample
 from ._model import Model
 from ._model import SFS
 
-__all__ = ["Prior", "Model", "SFS"]
+__all__ = ["Prior", "Model", "SFS", "FunctionSample"]

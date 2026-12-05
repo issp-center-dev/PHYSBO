@@ -21,11 +21,17 @@ must lie within ``NUM_SIGMA`` standard errors (those of Gaussian samples):
 - element i of the mean: ``sqrt(C[i, i] / N)``,
 - element (i, j) of the covariance: ``sqrt((C[i, i] C[j, j] + C[i, j]^2) / (N - 1))``,
 
-where ``C`` is the exact covariance matrix. With ``NUM_SIGMA = 7`` a correct
-sampler fails one comparison with a probability of about 3e-12, and the
-whole file with less than 1e-9. A sampler with twice or half the
-covariance is off by ``sqrt(N / 2)`` (63) or half of that many standard
-errors on the diagonal, one without the correlation between the points by
+where ``C`` is the exact covariance matrix. For Gaussian samples a correct
+sampler would fail one comparison with a probability of about 3e-12. This
+number is a guide, not a bound: with a finite ``num_basis`` the values of a
+function sample are not exactly Gaussian but have heavier tails (a kurtosis
+of about 3.1 to 3.2 for ``num_basis = 50``, against 3), so that the
+standard errors of the covariance are somewhat larger than assumed. The
+threshold leaves room for that: the deviations of a correct sampler stay
+within a few standard errors, and those of the defects are far beyond
+``NUM_SIGMA``. A sampler with twice or half the covariance is off by
+``sqrt(N / 2)`` (63) or half of that many standard errors on the diagonal,
+one without the correlation between the points by
 ``rho sqrt(N / (1 + rho^2))`` for a correlation coefficient ``rho``, and one
 that stays at the prior mean by ``|m - m0| sqrt(N / C[i, i])``.
 ``test_the_criterion_tells_the_defects_from_exact_samples`` checks that the
@@ -159,6 +165,16 @@ def test_function_sample_is_evaluated_to_one_value_per_test_point():
     assert isinstance(values, np.ndarray)
     assert values.shape == (TEST_X.shape[0],)
     assert np.all(np.isfinite(values))
+
+
+def test_function_sample_is_a_FunctionSample_of_gp_core():
+    """The type of the sample has a public name, physbo.gp.core.FunctionSample
+    (what the sample holds stays opaque)."""
+    predictor, training = make_predictor(), make_training()
+    sample = predictor.draw_function_sample(
+        training, 50, rng=np.random.default_rng(0)
+    )
+    assert isinstance(sample, physbo.gp.core.FunctionSample)
 
 
 def test_function_sample_survives_pickle():
@@ -306,6 +322,80 @@ def test_points_evaluated_together_and_one_by_one_agree():
         ]
     )
     np.testing.assert_allclose(one_by_one, together, rtol=1e-10, atol=1e-12)
+
+
+def test_sample_drawn_earlier_keeps_its_values_after_another_draw():
+    """evaluate_function_sample evaluates the sample it is given, not the
+    one drawn last."""
+    predictor, training, test = make_predictor(), make_training(), make_test()
+    rng = np.random.default_rng(0)
+    first = predictor.draw_function_sample(training, 50, rng=rng)
+    values = predictor.evaluate_function_sample(first, training, test)
+    predictor.draw_function_sample(training, 50, rng=rng)
+    np.testing.assert_array_equal(
+        predictor.evaluate_function_sample(first, training, test), values
+    )
+
+
+def test_two_samples_in_hand_are_evaluated_to_their_own_values():
+    predictor, training, test = make_predictor(), make_training(), make_test()
+    rng = np.random.default_rng(0)
+    first = predictor.draw_function_sample(training, 50, rng=rng)
+    second = predictor.draw_function_sample(training, 50, rng=rng)
+    values_second = predictor.evaluate_function_sample(second, training, test)
+    values_first = predictor.evaluate_function_sample(first, training, test)
+    assert np.all(values_first != values_second)
+
+
+def test_sample_is_evaluated_alike_by_a_copy_of_the_predictor():
+    """A copy of the predictor made before the sample was drawn (as another
+    process would hold) evaluates the sample to the same values."""
+    predictor, training, test = make_predictor(), make_training(), make_test()
+    other = pickle.loads(pickle.dumps(predictor))
+    sample = predictor.draw_function_sample(
+        training, 50, rng=np.random.default_rng(0)
+    )
+    np.testing.assert_array_equal(
+        other.evaluate_function_sample(sample, training, test),
+        predictor.evaluate_function_sample(sample, training, test),
+    )
+
+
+def test_drawing_and_evaluating_leave_a_prepared_predictor_as_it_was():
+    """The sample is the returned value: nothing of it is kept in the
+    predictor."""
+    predictor, training, test = make_predictor(), make_training(), make_test()
+    before = pickle.dumps(predictor)
+    sample = predictor.draw_function_sample(
+        training, 50, rng=np.random.default_rng(0)
+    )
+    predictor.evaluate_function_sample(sample, training, test)
+    assert pickle.dumps(predictor) == before
+
+
+def test_kernel_made_without_num_dim_gives_the_sample_of_one_made_with_it():
+    """A Gaussian process whose kernel was made without the number of
+    dimensions (allowed without ARD; fit would take it from the training
+    data) and whose hyperparameters were set by hand is prepared from the
+    training data like any other: from the same state of the generator, its
+    sample is that of the same model made with num_dim."""
+    training, test = make_training(), make_test()
+    model = physbo.gp.core.Model.create_default()
+    assert model.prior.cov.num_dim is None
+    set_hyperparameters(model)
+    predictor = physbo.gp.Predictor(make_config(), model)
+    sample = predictor.draw_function_sample(
+        training, 50, rng=np.random.default_rng(0)
+    )
+    values = predictor.evaluate_function_sample(sample, training, test)
+
+    reference = make_predictor(prepared=False)
+    expected = reference.evaluate_function_sample(
+        reference.draw_function_sample(training, 50, rng=np.random.default_rng(0)),
+        training,
+        test,
+    )
+    np.testing.assert_allclose(values, expected, rtol=1e-10, atol=1e-12)
 
 
 def test_function_sample_is_not_a_constant_function():
