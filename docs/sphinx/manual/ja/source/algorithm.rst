@@ -80,6 +80,17 @@ PIスコアは、現在得られている :math:`y` の最大値 :math:`y_{\max}
 :math:`\beta` を大きくすると予測の不確かさ :math:`\sigma_c (\mathbf{x})` を重視した探索的な選択になり、
 :math:`\beta = 0` のときは予測平均 :math:`\mu_c (\mathbf{x})` を貪欲に最大化する選択になります。
 
+``range`` と ``range_unified`` の組み込み TS は、最適化器の 1 回の呼び出し中、
+逐次実行でも事後関数サンプルを 1 本に固定します。バッチの 2 点目以降は、仮想観測を加えた
+モデルごとに 1 本を固定します。BLM は重みをサンプルします。GP はランダム特徴で
+事前サンプルを近似し、データによる補正は厳密なカーネルで行います。
+``physbo.search.score.ThompsonSampling(num_basis=1000)`` で正の特徴数を指定できます。
+これは GP を BLM に置き換える ``num_rand_basis`` とは別の設定です。
+``rand_expans`` のないカーネルは ``ValueError`` になります。
+固定するのは組み込みの ``ThompsonSampling`` とそのサブクラスだけで、利用者の callable の
+動作は変えません。直接の ``get_score("TS", xs=...)`` は、呼び出しごとに渡した点集合で
+新しい同時サンプルを引く従来の動作を保ちます。
+
 .. note::
 
    獲得関数は ``bayes_search`` の ``score`` 引数、または ``get_score`` の ``mode`` 引数で選択します。

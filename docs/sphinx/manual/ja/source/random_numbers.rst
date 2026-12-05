@@ -83,7 +83,8 @@ policy に渡すオブジェクトのうち自身で乱数を引くものは、�
 policy に同じ ``rng`` 指定を与えてください。全 rank が一致させる必要の
 ある量は rank 0 で引いてブロードキャストします。モデルのハイパー
 パラメータ、ランダムフーリエ基底、ベイズ線形モデルでの Thompson
-sampling の事後サンプル、複数点提案の仮想観測値、unified 系 policy の統一した
+sampling の離散系 policy での事後サンプル、``range`` と ``range_unified`` の
+固定関数サンプル(GP の場合も含みます)、複数点提案の仮想観測値、unified 系 policy の統一した
 目的関数(ParEGO はここで重みを引きます)、
 ランダム最適化器が返す点、``constraint`` つきの range 系 policy における
 ``random_search`` のランダムな点(他の rank は同じ個数の点を引き、生成器を
@@ -92,14 +93,27 @@ rank 0 と揃えます)、シミュレータの結果がこれにあたります
 互いに揃いません(rank 0 が他より多く引きます)が、複数の rank の探索に
 影響する量はすべてブロードキャストされるので問題ありません。
 
-したがってベイズ線形モデル(``num_rand_basis > 0``)では、Thompson
-sampling は rank 数によらず、同じ seed の逐次実行と同じ点を提案します。
-ガウス過程の predictor(``num_rand_basis == 0``)では事後サンプルに
-ブロードキャストできる有限次元の表現がないため、各 rank は自分の候補に
-ついてだけ事後分布からサンプルします。異なる rank 上の候補間の相関は
-無視され、提案は rank 数に依存します。並列実行で Thompson sampling を
-使う場合はベイズ線形モデルを推奨します。
+``range`` と ``range_unified`` の Thompson sampling では、GP・BLM ともに、
+最適化の前に rank 0 で固定関数サンプルを引き、全 rank に共有します。
+サンプル生成時の例外も全 rank に伝播します。
+サンプルの評価には collective 通信を必要としません。
 
-``get_score`` は ``parallel=True``(デフォルト)では候補を rank に分割し、
-Thompson sampling のサンプルを rank 0 で引きます。``parallel=False`` では
-各 rank が与えられた候補を自分のサンプルで採点します。
+離散系 policy でベイズ線形モデル(``num_rand_basis > 0``)を使う場合、
+Thompson sampling は rank 数によらず、同じ seed の逐次実行と同じ点を提案します。
+ガウス過程 predictor (``num_rand_basis == 0``)を使う場合は、各 rank が自分の
+担当する候補の事後サンプルを引きます。異なる rank の候補間の相関は無視するため、
+提案は rank 数に依存します。離散系の並列探索で Thompson sampling を使う場合は、
+ベイズ線形モデルを推奨します。
+
+``get_score`` を直接呼ぶと、呼び出しごとに新しいサンプルを引きます。
+離散系 policy では、``parallel=True`` (デフォルト)のとき候補を rank 間で分割し、
+BLM の重みは rank 0 で引いて共有します。GP のサンプルは各 rank で引きます。
+``parallel=False`` では、どちらのモデルも各 rank でサンプルを引きます。
+``range`` と ``range_unified`` では、``parallel=True`` の場合も含め、
+どちらのモデルも各 rank でサンプルを引きます。
+
+固定サンプルは提案内の一時的な値で、チェックポイントには保存しません。
+policy の乱数生成器を使う場合、ステップの境界で保存・再開すれば中断しない場合と
+一致します。再開時には同じスコア設定を渡してください。``num_basis`` と、
+``ThompsonSampling`` に明示的に渡した乱数生成器の状態は policy のチェックポイントに
+保存されないため、その生成器の状態は利用者が管理してください。

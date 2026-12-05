@@ -83,6 +83,12 @@ class Policy(_PolicyBase):
             rng=rng,
         )
 
+    def _share_sample(self, mode, model, comm):
+        return search_score.fix_sample(mode, *model, comm)
+
+    def _share_samples(self, mode, model, K, comm):
+        return search_score.fix_samples(mode, model, K, comm)
+
     def _new_history(self):
         return History(dim=self.dim)
 
@@ -238,6 +244,16 @@ class Policy(_PolicyBase):
             shape (test.X.shape[0],), with larger values preferred. Empty test
             data skips the callable. Under MPI, the callable evaluates local
             points and must not perform collective communication.
+            Built-in TS fixes one posterior function sample per proposal
+            (one per virtual-observation model for later batch points).
+            For a GP, ``ThompsonSampling(num_basis=1000)`` controls the
+            number of random features used to approximate the prior sample;
+            the data correction uses the exact kernel. Kernels without
+            ``rand_expans`` raise ``ValueError``. The ``num_rand_basis``
+            argument selects a BLM instead. User callables are not fixed.
+            Samples are not saved in checkpoints. When resuming at a step
+            boundary, supply the same score settings and restore the state
+            of any explicitly supplied random number generator.
         interval: int
             The interval number of learning the hyper parameter.
             If you set the negative value to interval, the hyper parameter learning is not performed.

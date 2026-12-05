@@ -10,6 +10,7 @@ import scipy.special
 
 from .. import _mpi
 from .._rng import attach_rng, get_rng
+from ..gp.core import FunctionSample
 
 _SQRT_2PI = np.sqrt(2 * np.pi)
 
@@ -181,17 +182,11 @@ def TS(predictor, training, test, alpha=1, rng=None):
 
     Notes
     -----
-    For predictors with a finite-dimensional posterior sample
-    representation (the BLM predictor, i.e. ``num_rand_basis > 0``), the
-    sample is a weight vector, drawn once and evaluated at every test
-    point. In a parallel run the policies draw it on rank 0 and broadcast
-    it (see :class:`ThompsonSampling`), so that every rank scores its
-    candidates with the same function sample. The GP predictor
-    (``num_rand_basis == 0``) has no finite sample representation; in a
-    parallel run each rank then samples the marginal distribution of its
-    own candidates only, which is an approximation: cross-rank
-    correlations are ignored, and the result depends on the number of
-    ranks. For TS in parallel runs, the BLM predictor is recommended.
+    Each direct call draws a new sample jointly over the supplied test
+    points. Discrete MPI policies share BLM weights; GP predictors sample
+    each rank's candidates locally, ignoring cross-rank correlations.
+    Continuous policies instead fix one function sample per proposal via
+    :class:`ThompsonSampling`, including for GP predictors.
     """
     if hasattr(predictor, "draw_post_sample_params"):
         w_hat = predictor.draw_post_sample_params(training, alpha=alpha, rng=rng)
@@ -299,13 +294,28 @@ class ThompsonSampling:
         draws from the global ``numpy.random`` state. An instance given
         to a policy without a generator of its own borrows the policy's
         (see :func:`physbo._rng.attach_rng`).
+    num_basis : int, optional
+        Positive number of random features for GP function samples,
+        default 1000. Boolean values are rejected. This does not replace
+        the GP with a BLM (unlike the policy's num_rand_basis).
 
     Notes
     -----
-    Each call draws a new posterior sample. In a parallel run the
-    policies share one sample between the processes: :meth:`draw` draws
-    it on rank 0, it is broadcast, and :meth:`with_sample` gives the score
-    function evaluating it (see :func:`share_sample`).
+    Direct calls draw a new posterior sample. Continuous range policies
+    fix one sample per proposal, including one per virtual-observation
+    model. BLM uses posterior weights; GP approximates the prior sample
+    with random features and conditions it using the exact kernel.
+    GP kernels must support ``rand_expans``; otherwise sampling raises
+    ValueError. Custom kernels must satisfy the random-feature covariance
+    contract of ``draw_function_sample``. User callables are not fixed.
+    Discrete policies retain their existing sampling behavior.
+    Overriding ``__call__`` in a subclass does not affect proposals in
+    range policies. Override ``draw_function`` or ``with_sample`` to
+    customize that behavior.
+
+    Fixed samples are local to a proposal and are not checkpointed.
+    Supply the same score settings on resume; an explicitly supplied
+    generator's state and num_basis are not saved by policy checkpoints.
 
     See Also
     --------
@@ -313,8 +323,16 @@ class ThompsonSampling:
     """
 
     name = "TS"
+    num_basis = 1000
 
-    def __init__(self, alpha=1.0, rng=None):
+    def __init__(self, alpha=1.0, rng=None, num_basis=1000):
+        if (
+            isinstance(num_basis, (bool, np.bool_))
+            or not isinstance(num_basis, (int, np.integer))
+            or num_basis <= 0
+        ):
+            raise ValueError("num_basis must be a positive integer")
+        self.num_basis = num_basis
         self.alpha = alpha
         self.rng = get_rng(rng)
 
@@ -336,9 +354,47 @@ class ThompsonSampling:
             training, alpha=self.alpha, rng=self.rng
         )
 
+    def draw_function(self, predictor, training):
+        """Draw a posterior function sample for continuous optimization.
+
+        Parameters
+        ----------
+        predictor : predictor object
+            BLM or a predictor supporting function samples.
+        training : physbo.Variable
+            Training data.
+
+        Returns
+        -------
+        object
+            Opaque GP function sample or BLM weight vector.
+
+        Raises
+        ------
+        ValueError
+            If the predictor cannot draw a function sample.
+        """
+        if hasattr(predictor, "draw_post_sample_params"):
+            return self.draw(predictor, training)
+        if hasattr(predictor, "draw_function_sample"):
+            return predictor.draw_function_sample(
+                training, self.num_basis, alpha=self.alpha, rng=self.rng
+            )
+        raise ValueError("predictor cannot draw a posterior function sample")
+
     def with_sample(self, sample):
-        """The score function evaluating ``sample`` from :meth:`draw`, or
-        this object if ``sample`` is None."""
+        """Return a deterministic score for a posterior sample.
+
+        Parameters
+        ----------
+        sample : object or None
+            GP function sample or BLM weights from draw_function or draw.
+
+        Returns
+        -------
+        callable
+            Score with values of shape (ntest,), or self for None.
+        """
         if sample is None:
             return self
         return _SampledThompsonSampling(sample)
@@ -348,11 +404,18 @@ class _SampledThompsonSampling:
     """Thompson sampling evaluating a given posterior sample (deterministic)."""
 
     name = "TS"
+    num_basis = 1000
 
     def __init__(self, sample):
         self.sample = sample
 
     def __call__(self, predictor, training, test):
+        # Method presence cannot distinguish weights from GP samples when
+        # a custom predictor implements both sampling APIs.
+        if isinstance(self.sample, FunctionSample):
+            return predictor.evaluate_function_sample(
+                self.sample, training, test
+            ).flatten()
         return predictor.evaluate_post_sample(self.sample, test).flatten()
 
 
@@ -399,6 +462,77 @@ def share_samples(mode, predictor, models, K, comm):
     else:
         samples, error = None, None
     return _mpi.bcast(comm, samples, error, root=0)
+
+
+def _draw_function(mode, predictor, training):
+    sample = mode.draw_function(predictor, training)
+    if sample is None:
+        raise ValueError("Thompson sampling requires a fixed function sample; got None")
+    return sample
+
+
+def fix_sample(mode, predictor, training, comm=None):
+    """Fix one function sample for a continuous proposal.
+
+    Parameters
+    ----------
+    mode : callable
+        Only ThompsonSampling instances (including subclasses) are fixed.
+    predictor : predictor object
+        Predictor of the proposal model.
+    training : physbo.Variable
+        Training data of the proposal model.
+    comm : MPI.Comm or None
+        Communicator. Rank 0 draws and broadcasts the sample and errors.
+
+    Returns
+    -------
+    callable
+        Score evaluating the fixed sample, or the unchanged mode.
+    """
+    if not isinstance(mode, ThompsonSampling):
+        return mode
+    if comm is None or comm.Get_rank() == 0:
+        sample, error = _mpi.call(
+            comm, _draw_function, mode, predictor, training
+        )
+    else:
+        sample, error = None, None
+    if comm is not None:
+        sample = _mpi.bcast(comm, sample, error, root=0)
+    return mode.with_sample(sample)
+
+
+def fix_samples(mode, models, K, comm=None):
+    """Draw one fixed function sample per virtual-observation model.
+
+    Parameters
+    ----------
+    mode : callable
+        Only ThompsonSampling instances (including subclasses) are sampled.
+    models : callable
+        ``models(k)`` returns predictor and training data for model k.
+    K : int
+        Number of models.
+    comm : MPI.Comm or None
+        Communicator. Rank 0 draws and broadcasts samples and errors.
+
+    Returns
+    -------
+    list or None
+        K opaque samples, or None for other acquisition functions.
+    """
+    if not isinstance(mode, ThompsonSampling):
+        return None
+    if comm is None or comm.Get_rank() == 0:
+        samples, error = _mpi.call(
+            comm, lambda: [_draw_function(mode, *models(k)) for k in range(K)]
+        )
+    else:
+        samples, error = None, None
+    if comm is not None:
+        samples = _mpi.bcast(comm, samples, error, root=0)
+    return samples
 
 
 class UpperConfidenceBound:

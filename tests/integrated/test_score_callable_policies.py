@@ -977,11 +977,22 @@ def _alphas(spy, original):
 # range_multi has no Thompson sampling in bayes_search (issue #144)
 @pytest.mark.parametrize("kind", [k for k in ALL_KINDS if k != "range_multi"])
 def test_string_TS_uses_config_alpha_everywhere(kind, N, mocker):
-    """With score="TS", every call of score.TS / score_multi.TS receives config.search.alpha."""
+    """With score="TS", config.search.alpha reaches every posterior sample.
+
+    The discrete policies score all the candidates in one call of score.TS /
+    score_multi.TS. The range policies (range, range_unified) do not call
+    score.TS point by point: they draw one function sample for each
+    proposal (for each model with virtual observations from the second
+    point of a step on) with predictor.draw_function_sample, here of the
+    Gaussian process (issue #163).
+    """
     alpha = 0.5
     module = score_multi if is_multi(kind) else score_single
     original = module.TS
     spy = mocker.spy(module, "TS")
+    if is_range(kind):
+        original_draw = physbo.gp.Predictor.draw_function_sample
+        spy_draw = mocker.spy(physbo.gp.Predictor, "draw_function_sample")
     policy = make_policy(kind, config=make_config(alpha=alpha, K=2))
     policy.bayes_search(
         max_num_probes=1,
@@ -992,8 +1003,12 @@ def test_string_TS_uses_config_alpha_everywhere(kind, N, mocker):
         **search_kwargs(kind),
     )
     alphas = _alphas(spy, original)
-    n_points = default_grid_points().shape[0] if is_range(kind) else 1
-    assert len(alphas) >= n_points * (1 + (N - 1) * 2)
+    if is_range(kind):
+        alphas_draw = _alphas(spy_draw, original_draw)
+        assert len(alphas_draw) >= 1
+        assert all(a == alpha for a in alphas_draw), alphas_draw
+    else:
+        assert len(alphas) >= 1 + (N - 1) * 2
     assert all(a == alpha for a in alphas), alphas
 
 

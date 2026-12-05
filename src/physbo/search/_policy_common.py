@@ -256,16 +256,22 @@ class _PolicyBase(CheckpointMixin):
 
         return score_function
 
-    def _share_sample(self, mode, comm):
-        """``mode`` evaluating one posterior sample on every process, where
-        the policy shares the sample of Thompson sampling between the
-        processes (see ``physbo.search.score.share_sample``)."""
+    def _share_sample(self, mode, model, comm):
+        """Return a score for the proposal model ``model``.
+
+        ``model`` is a (predictor, training) pair. Discrete policies share
+        BLM samples across ``comm``; range policies fix a function sample
+        for the proposal even in serial runs. Other scores pass through.
+        """
         return mode
 
     def _share_samples(self, mode, model, K, comm):
-        """The posterior samples of the ``K`` models ``model(k)`` for every
-        process, or None where the policy does not share them (see
-        ``physbo.search.score.share_samples``)."""
+        """Return posterior samples for the ``K`` models from ``model(k)``.
+
+        Each call returns a (predictor, training) pair. Discrete policies
+        share BLM samples across ``comm``; range policies fix one function
+        sample per model even in serial runs. Return None when unused.
+        """
         return None
 
     def _prepare_scoring(self, mode):
@@ -313,7 +319,7 @@ class _PolicyBase(CheckpointMixin):
             score_function = None
             if n == 0 or K == 0:
                 score_function = self._score_function(
-                    self._share_sample(mode, self._comm), base
+                    self._share_sample(mode, base, self._comm), base
                 )
             else:
                 score_function = self._score_with_virtual_observations(
@@ -366,8 +372,8 @@ class _PolicyBase(CheckpointMixin):
             return with_virtual
 
         # TS: one posterior sample per model for every process
-        samples = self._share_samples(mode, model, K, comm)
         if not self.space.pointwise:
+            samples = self._share_samples(mode, model, K, comm)
             # the scores are asked for once: the models are built one at a
             # time while they are computed
             return self._marginal_score_function(mode, model, K, samples)
@@ -381,6 +387,7 @@ class _PolicyBase(CheckpointMixin):
         models, error = _mpi.call(self.mpicomm, models_with_virtual_observations)
         if comm is not None:
             _mpi.allgather(comm, None, error)
+        samples = self._share_samples(mode, models.__getitem__, K, comm)
         return self._marginal_score_function(mode, models.__getitem__, K, samples)
 
     def _marginal_score_function(self, mode, model, K, samples):
@@ -1035,7 +1042,7 @@ class _MultiObjectiveMethods:
 
         return score_function
 
-    def _share_sample(self, mode, comm):
+    def _share_sample(self, mode, model, comm):
         # each process samples the posterior of its own points
         return mode
 
