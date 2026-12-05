@@ -119,12 +119,15 @@ barrier は不要です。
 
 .. note::
 
-   BLM predictor(``num_rand_basis > 0``)の場合、Thompson sampling は
-   事後分布からのサンプルを rank 0 で生成して全 rank に配布するため、
-   探索結果は rank 数に依存しません。GP predictor
-   (``num_rand_basis == 0``)の場合、MPI での Thompson sampling は
-   rank ローカルな近似であり結果が rank 数に依存します。MPI で TS を
-   使う場合は BLM predictor を推奨します。
+   離散系 policy で BLM predictor(``num_rand_basis > 0``)を使う場合、
+   Thompson sampling は事後分布からのサンプルを rank 0 で生成して
+   全 rank に配布するため、探索結果は rank 数に依存しません。
+   GP predictor(``num_rand_basis == 0``)の場合、離散系 policy の
+   MPI での Thompson sampling は rank ローカルな近似であり、結果が
+   rank 数に依存します。離散系 policy を MPI で使い TS を選ぶ場合は
+   BLM predictor を推奨します。``range`` と ``range_unified`` では、
+   どちらの predictor でも、提案ごとの事後サンプルを rank 0 で生成して
+   全 rank に配布します( :doc:`random_numbers` を参照)。
 
 他のアプリケーションへの組み込み
 ----------------------------------------
