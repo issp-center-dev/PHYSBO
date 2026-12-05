@@ -115,7 +115,7 @@ class Policy(_PolicyBase):
     def _new_history(self):
         return History()
 
-    def _share_sample(self, mode, comm):
+    def _share_sample(self, mode, model, comm):
         # TS: one posterior sample for every process, drawn on rank 0
         predictor, training = self._current_model()
         return search_score.share_sample(mode, predictor, training, comm)
