@@ -10,6 +10,7 @@ import scipy.linalg
 
 from ... import _mpi
 from ... import blm
+from ..._validation import validate_num_basis
 from .. import cov, inf, lik, mean
 from . import learning
 from ._prior import Prior
@@ -443,9 +444,10 @@ class Model:
         satisfies it. The prior sample uses random features, while the
         data correction uses the exact kernel.
         """
+        validate_num_basis(num_basis)
         if not hasattr(self.prior.cov, "rand_expans"):
             raise ValueError(
-                "Thompson sampling in a continuous space needs a kernel "
+                "a function sample needs a kernel "
                 "with rand_expans; got " + type(self.prior.cov).__name__
             )
         rng = get_rng(rng)

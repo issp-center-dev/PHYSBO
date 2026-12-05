@@ -418,7 +418,7 @@ def test_function_sample_is_evaluated_as_one_by_a_predictor_with_both_APIs():
 
 
 # ---------------------------------------------------------------------------
-# G4: fix_sample / fix_samples without a sample
+# G4: _fix_sample / _fix_samples without a sample
 
 
 class NoFunction(ThompsonSampling):
@@ -446,7 +446,7 @@ class NoWeights:
 def test_fix_sample_refuses_a_ThompsonSampling_that_draws_no_function(kind):
     predictor, training, _ = learned(kind)
     with pytest.raises(ValueError):
-        search_score.fix_sample(NoFunction(), predictor, training, comm=None)
+        search_score._fix_sample(NoFunction(), predictor, training, comm=None)
 
 
 @pytest.mark.parametrize("kind", ["gp", "blm"])
@@ -457,14 +457,14 @@ def test_fix_samples_refuses_a_ThompsonSampling_that_draws_no_function(kind):
         return predictor, training
 
     with pytest.raises(ValueError):
-        search_score.fix_samples(NoFunction(), models, 2, comm=None)
+        search_score._fix_samples(NoFunction(), models, 2, comm=None)
 
 
 def test_fix_sample_refuses_a_predictor_whose_posterior_sample_is_None():
     blm, training, _ = learned("blm")
     ts = ThompsonSampling(rng=np.random.default_rng(5))
     with pytest.raises(ValueError):
-        search_score.fix_sample(ts, NoWeights(blm), training, comm=None)
+        search_score._fix_sample(ts, NoWeights(blm), training, comm=None)
 
 
 def test_fix_samples_refuses_a_predictor_whose_posterior_sample_is_None():
@@ -475,7 +475,7 @@ def test_fix_samples_refuses_a_predictor_whose_posterior_sample_is_None():
         return NoWeights(blm), training
 
     with pytest.raises(ValueError):
-        search_score.fix_samples(ts, models, 2, comm=None)
+        search_score._fix_samples(ts, models, 2, comm=None)
 
 
 def test_fix_samples_refuses_when_only_a_later_sample_is_missing():
@@ -486,7 +486,7 @@ def test_fix_samples_refuses_when_only_a_later_sample_is_missing():
         return (blm if k == 0 else NoWeights(blm)), training
 
     with pytest.raises(ValueError):
-        search_score.fix_samples(ts, models, 2, comm=None)
+        search_score._fix_samples(ts, models, 2, comm=None)
 
 
 @pytest.mark.parametrize("kind", ["gp", "blm"])
@@ -494,7 +494,7 @@ def test_fix_sample_without_comm_gives_the_score_of_one_sample(kind):
     """comm is None by default: a serial run."""
     predictor, training, test = learned(kind)
     ts = ThompsonSampling(rng=np.random.default_rng(5), num_basis=30)
-    score = search_score.fix_sample(ts, predictor, training)
+    score = search_score._fix_sample(ts, predictor, training)
     np.testing.assert_array_equal(
         score(predictor, training, test), score(predictor, training, test)
     )
@@ -504,7 +504,7 @@ def test_fix_sample_without_comm_gives_the_score_of_one_sample(kind):
 def test_fix_samples_without_comm_gives_one_sample_for_each_model(kind):
     predictor, training, _ = learned(kind)
     ts = ThompsonSampling(rng=np.random.default_rng(5), num_basis=30)
-    samples = search_score.fix_samples(ts, lambda k: (predictor, training), 3)
+    samples = search_score._fix_samples(ts, lambda k: (predictor, training), 3)
     assert len(samples) == 3
 
 

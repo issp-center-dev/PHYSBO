@@ -85,7 +85,9 @@ fixes one posterior function sample throughout each optimizer call, even in
 serial runs. Later points in a batch use one fixed sample for each model
 with virtual observations. A BLM uses sampled posterior weights. A GP
 approximates the prior sample with random features and applies the data
-correction with the exact kernel. Pass
+correction with the exact kernel
+(pathwise conditioning; `Wilson et al., ICML 2020 <https://proceedings.mlr.press/v119/wilson20a.html>`_).
+Pass
 ``physbo.search.score.ThompsonSampling(num_basis=1000)`` to set a positive
 number of features. This setting differs from ``num_rand_basis``, which
 replaces the GP with a BLM. A kernel without ``rand_expans`` raises

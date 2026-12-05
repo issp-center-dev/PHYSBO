@@ -10,6 +10,7 @@ import scipy.special
 
 from .. import _mpi
 from .._rng import attach_rng, get_rng
+from .._validation import validate_num_basis
 from ..gp.core import FunctionSample
 
 _SQRT_2PI = np.sqrt(2 * np.pi)
@@ -326,12 +327,7 @@ class ThompsonSampling:
     num_basis = 1000
 
     def __init__(self, alpha=1.0, rng=None, num_basis=1000):
-        if (
-            isinstance(num_basis, (bool, np.bool_))
-            or not isinstance(num_basis, (int, np.integer))
-            or num_basis <= 0
-        ):
-            raise ValueError("num_basis must be a positive integer")
+        validate_num_basis(num_basis)
         self.num_basis = num_basis
         self.alpha = alpha
         self.rng = get_rng(rng)
@@ -404,7 +400,6 @@ class _SampledThompsonSampling:
     """Thompson sampling evaluating a given posterior sample (deterministic)."""
 
     name = "TS"
-    num_basis = 1000
 
     def __init__(self, sample):
         self.sample = sample
@@ -471,7 +466,7 @@ def _draw_function(mode, predictor, training):
     return sample
 
 
-def fix_sample(mode, predictor, training, comm=None):
+def _fix_sample(mode, predictor, training, comm=None):
     """Fix one function sample for a continuous proposal.
 
     Parameters
@@ -503,7 +498,7 @@ def fix_sample(mode, predictor, training, comm=None):
     return mode.with_sample(sample)
 
 
-def fix_samples(mode, models, K, comm=None):
+def _fix_samples(mode, models, K, comm=None):
     """Draw one fixed function sample per virtual-observation model.
 
     Parameters

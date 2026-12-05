@@ -573,3 +573,81 @@ def test_gp_predictor_has_no_draw_post_sample_params():
     process by this attribute."""
     assert not hasattr(physbo.gp.Predictor, "draw_post_sample_params")
     assert not hasattr(make_predictor(), "draw_post_sample_params")
+
+
+# ---------------------------------------------------------------------------
+# G8: num_basis must be a positive integer
+
+
+INVALID_NUM_BASIS = [0, -1, 1.5, True, "10", None]
+
+
+def draw_on(layer, predictor, training, num_basis, rng=None):
+    """Draw a function sample through the predictor or through its model
+    (physbo.gp.core.Model), which takes the training inputs."""
+    if layer == "predictor":
+        return predictor.draw_function_sample(training, num_basis, rng=rng)
+    return predictor.model.draw_function_sample(training.X, num_basis, rng=rng)
+
+
+@pytest.mark.parametrize("num_basis", INVALID_NUM_BASIS, ids=repr)
+@pytest.mark.parametrize("layer", ["predictor", "model"])
+def test_num_basis_that_is_not_a_positive_integer_is_refused(layer, num_basis):
+    predictor, training = make_predictor(), make_training()
+    with pytest.raises(ValueError):
+        draw_on(layer, predictor, training, num_basis, rng=np.random.default_rng(0))
+
+
+@pytest.mark.parametrize("num_basis", INVALID_NUM_BASIS, ids=repr)
+@pytest.mark.parametrize("layer", ["predictor", "model"])
+def test_refused_num_basis_consumes_no_random_numbers_of_the_generator(
+    layer, num_basis
+):
+    predictor, training = make_predictor(), make_training()
+    rng = np.random.default_rng(0)
+    before = copy.deepcopy(rng.bit_generator.state)
+    try:
+        draw_on(layer, predictor, training, num_basis, rng=rng)
+    except Exception:
+        pass
+    assert rng.bit_generator.state == before
+
+
+@pytest.mark.parametrize("num_basis", INVALID_NUM_BASIS, ids=repr)
+@pytest.mark.parametrize("layer", ["predictor", "model"])
+def test_refused_num_basis_consumes_no_random_numbers_of_the_global_state(
+    layer, num_basis
+):
+    predictor, training = make_predictor(), make_training()
+    np.random.seed(5)
+    before = global_state()
+    try:
+        draw_on(layer, predictor, training, num_basis)
+    except Exception:
+        pass
+    assert global_state() == before
+
+
+@pytest.mark.parametrize("layer", ["predictor", "model"])
+def test_num_basis_of_a_numpy_integer_type_is_accepted(layer):
+    predictor, training, test = make_predictor(), make_training(), make_test()
+    sample = draw_on(
+        layer, predictor, training, np.int64(10), rng=np.random.default_rng(0)
+    )
+    values = predictor.evaluate_function_sample(sample, training, test)
+    assert values.shape == (TEST_X.shape[0],)
+    assert np.all(np.isfinite(values))
+
+
+@pytest.mark.parametrize("layer", ["predictor", "model"])
+def test_numpy_integer_num_basis_gives_the_sample_of_the_same_int(layer):
+    predictor, training, test = make_predictor(), make_training(), make_test()
+    values = [
+        predictor.evaluate_function_sample(
+            draw_on(layer, predictor, training, m, rng=np.random.default_rng(0)),
+            training,
+            test,
+        )
+        for m in (np.int64(10), 10)
+    ]
+    np.testing.assert_array_equal(values[0], values[1])

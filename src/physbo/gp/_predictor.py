@@ -7,6 +7,8 @@
 
 import physbo.predictor
 
+from .._validation import validate_num_basis
+
 
 class Predictor(physbo.predictor.BasePredictor):
     """Predictor using Gaussian process"""
@@ -198,6 +200,13 @@ class Predictor(physbo.predictor.BasePredictor):
 
         Notes
         -----
+        The sample is the sum of a prior sample of random features and a
+        correction by the data with the exact kernel (J. T. Wilson,
+        V. Borovitskiy, A. Terenin, P. Mostowsky and M. P. Deisenroth,
+        "Efficiently sampling functions from Gaussian process posteriors",
+        Proceedings of the 37th International Conference on Machine
+        Learning, PMLR 119:10292-10302, 2020).
+
         Requires exact inference, a Gaussian likelihood, and a constant
         prior mean. Existing statistics must match training and the current
         parameters. The kernel must provide rand_expans(num_basis, rng=...)
@@ -207,6 +216,7 @@ class Predictor(physbo.predictor.BasePredictor):
         availability is checked; other custom kernels have no moment
         guarantees unless they satisfy this contract.
         """
+        validate_num_basis(num_basis)
         if self.model.prior.cov.num_dim is None:
             self.model.prior.cov.num_dim = training.X.shape[1]
         if self.model.stats is None or (

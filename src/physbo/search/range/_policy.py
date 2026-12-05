@@ -84,10 +84,10 @@ class Policy(_PolicyBase):
         )
 
     def _share_sample(self, mode, model, comm):
-        return search_score.fix_sample(mode, *model, comm)
+        return search_score._fix_sample(mode, *model, comm)
 
     def _share_samples(self, mode, model, K, comm):
-        return search_score.fix_samples(mode, model, K, comm)
+        return search_score._fix_samples(mode, model, K, comm)
 
     def _new_history(self):
         return History(dim=self.dim)
