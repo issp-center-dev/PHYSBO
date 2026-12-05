@@ -305,13 +305,16 @@
 <span class="sd">        simulator: callable, optional</span>
 <span class="sd">            The simulator function.</span>
 <span class="sd">        score: str or callable</span>
-<span class="sd">            EHVI, HVPI, TS, or a callable called positionally as</span>
+<span class="sd">            EHVI, HVPI, or a callable called positionally as</span>
 <span class="sd">            ``score(predictor_list, training, test, pareto)`` returning a</span>
 <span class="sd">            numpy.ndarray of shape (test.X.shape[0],), with larger values</span>
 <span class="sd">            preferred. pareto is self.history.pareto and must be treated as</span>
 <span class="sd">            read-only; marginal scores do not update it with virtual data.</span>
 <span class="sd">            Empty test data skips the callable. Under MPI, the callable</span>
 <span class="sd">            evaluates local points and must not perform collective communication.</span>
+<span class="sd">            Thompson sampling (TS, or an instance of</span>
+<span class="sd">            physbo.search.score_multi.ThompsonSampling) is not available</span>
+<span class="sd">            in this policy and raises ValueError; see Raises.</span>
 <span class="sd">        interval: int, optional</span>
 <span class="sd">            The interval number of learning the hyper parameter.</span>
 <span class="sd">            If you set the negative value to interval, the hyper parameter learning is not performed.</span>
@@ -341,6 +344,16 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        history: history object (physbo.search.range_multi.History)</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If score is Thompson sampling. It chooses one point of the</span>
+<span class="sd">            Pareto front of a posterior sample over a set of candidates,</span>
+<span class="sd">            while this policy scores one point at a time: every point would</span>
+<span class="sd">            get the same score, and the search would be random. Use EHVI or</span>
+<span class="sd">            HVPI, or physbo.search.range_unified.Policy with</span>
+<span class="sd">            physbo.search.unify.ParEGO and score="TS".</span>
 <span class="sd">        """</span>
         <span class="n">score</span> <span class="o">=</span> <span class="n">search_score</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span>
             <span class="n">score</span><span class="p">,</span>
@@ -348,6 +361,20 @@
             <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">TS_candidate_num</span><span class="p">,</span>
             <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="n">search_score</span><span class="o">.</span><span class="n">ThompsonSampling</span><span class="p">):</span>
+            <span class="c1"># Not replaced by a scalarization of the posterior samples with</span>
+            <span class="c1"># random weights: that is what range_unified does with ParEGO,</span>
+            <span class="c1"># and a second definition of "TS" here would not choose the</span>
+            <span class="c1"># points as discrete_multi does (uniformly from the front).</span>
+            <span class="c1"># ValueError rather than TypeError: the name "TS" is refused</span>
+            <span class="c1"># as well, and it is the score that is not offered here.</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>  <span class="c1"># noqa: TRY004</span>
+                <span class="s2">"ERROR: Thompson sampling (score='TS') is not available in "</span>
+                <span class="s2">"range_multi.Policy.bayes_search: it scores a set of "</span>
+                <span class="s2">"candidates, and this policy scores one point at a time. "</span>
+                <span class="s2">"Use 'EHVI' or 'HVPI', or range_unified.Policy with "</span>
+                <span class="s2">"unify.ParEGO and score='TS'."</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_optimizer</span><span class="p">()</span>
 

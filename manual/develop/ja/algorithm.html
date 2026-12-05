@@ -177,7 +177,11 @@ PIスコアは、現在得られている <span class="math notranslate nohighli
 </div>
 <p>多目的最適化( <code class="docutils literal notranslate"><span class="pre">discrete_multi</span></code> / <code class="docutils literal notranslate"><span class="pre">range_multi</span></code> )では、callableは
 <code class="docutils literal notranslate"><span class="pre">score(predictor_list,</span> <span class="pre">training,</span> <span class="pre">test,</span> <span class="pre">pareto)</span></code> として呼び出されます。
-組み込みクラスは <code class="docutils literal notranslate"><span class="pre">physbo.search.score_multi</span></code> にあります。</p>
+組み込みクラスは <code class="docutils literal notranslate"><span class="pre">physbo.search.score_multi</span></code> にあります。
+Thompson sampling( <code class="docutils literal notranslate"><span class="pre">&quot;TS&quot;</span></code> )が使えるのは <code class="docutils literal notranslate"><span class="pre">discrete_multi</span></code> だけです。
+多目的のThompson samplingは、候補点の集合の上で事後サンプルのパレートフロントを求め、その中から1点を選びます。
+<code class="docutils literal notranslate"><span class="pre">range_multi</span></code> はスコアを1点ずつ評価するため、 <code class="docutils literal notranslate"><span class="pre">range_multi</span></code> の <code class="docutils literal notranslate"><span class="pre">bayes_search</span></code> に指定すると <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> になります。
+連続空間では <code class="docutils literal notranslate"><span class="pre">&quot;EHVI&quot;</span></code> か <code class="docutils literal notranslate"><span class="pre">&quot;HVPI&quot;</span></code> を使うか、 <code class="docutils literal notranslate"><span class="pre">range_unified</span></code> で <code class="docutils literal notranslate"><span class="pre">physbo.search.unify.ParEGO</span></code> と <code class="docutils literal notranslate"><span class="pre">score=&quot;TS&quot;</span></code> を組み合わせてください。</p>
 </div>
 <ul class="simple">
 <li><p>ステップ３：実験</p></li>

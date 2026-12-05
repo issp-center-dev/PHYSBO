@@ -353,13 +353,16 @@ See physbo.search.discrete.Policy for details.</p></li>
 <li><p><strong>is_disp</strong> (<em>bool</em><em>, </em><em>optional</em>) – If true, process messages are outputted.</p></li>
 <li><p><strong>disp_pareto_set</strong> (<em>bool</em><em>, </em><em>optional</em>) – If true, Pareto set is displayed.</p></li>
 <li><p><strong>simulator</strong> (<em>callable</em><em>, </em><em>optional</em>) – The simulator function.</p></li>
-<li><p><strong>score</strong> (<em>str</em><em> or </em><em>callable</em>) – EHVI, HVPI, TS, or a callable called positionally as
+<li><p><strong>score</strong> (<em>str</em><em> or </em><em>callable</em>) – EHVI, HVPI, or a callable called positionally as
 <code class="docutils literal notranslate"><span class="pre">score(predictor_list,</span> <span class="pre">training,</span> <span class="pre">test,</span> <span class="pre">pareto)</span></code> returning a
 numpy.ndarray of shape (test.X.shape[0],), with larger values
 preferred. pareto is self.history.pareto and must be treated as
 read-only; marginal scores do not update it with virtual data.
 Empty test data skips the callable. Under MPI, the callable
-evaluates local points and must not perform collective communication.</p></li>
+evaluates local points and must not perform collective communication.
+Thompson sampling (TS, or an instance of
+physbo.search.score_multi.ThompsonSampling) is not available
+in this policy and raises ValueError; see Raises.</p></li>
 <li><p><strong>interval</strong> (<em>int</em><em>, </em><em>optional</em>) – The interval number of learning the hyper parameter.
 If you set the negative value to interval, the hyper parameter learning is not performed.
 If you set zero to interval, the hyper parameter learning is performed only at the first step.
@@ -387,6 +390,14 @@ it has none yet.</p></li>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>history object (<a class="reference internal" href="#physbo.search.range_multi.History" title="physbo.search.range_multi.History">physbo.search.range_multi.History</a>)</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If score is Thompson sampling. It chooses one point of the
+    Pareto front of a posterior sample over a set of candidates,
+    while this policy scores one point at a time: every point would
+    get the same score, and the search would be random. Use EHVI or
+    HVPI, or physbo.search.range_unified.Policy with
+    physbo.search.unify.ParEGO and score=”TS”.</p>
 </dd>
 </dl>
 </dd></dl>
