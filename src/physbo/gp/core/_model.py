@@ -81,6 +81,15 @@ def draw_multivariate_normal(mean, cov, N=1, rng=None):
     return mean + z @ L.T
 
 
+class FunctionSample:
+    """Opaque, pickleable representation of one GP function sample."""
+
+    def __init__(self, basis_params, weights, correction):
+        self.basis_params = basis_params
+        self.weights = weights
+        self.correction = correction
+
+
 class Model:
     def __init__(self, lik, mean, cov, inf="exact"):
         """
@@ -396,6 +405,98 @@ class Model:
             post_fcov = inf.exact.get_post_fcov(self, X, Z, params, diag)
 
         return post_fcov
+
+    def draw_function_sample(self, X, num_basis, alpha=1.0, rng=None):
+        """Draw a function using random features and exact conditioning.
+
+        Parameters
+        ----------
+        X: numpy.ndarray
+            Training inputs of shape (n, d), matching the prepared statistics.
+        num_basis: int
+            Number of random Fourier features, m.
+        alpha: float, optional
+            Scale of deviations from the posterior mean (default: 1.0).
+        rng: rng object, optional
+            Random generator (default: global numpy.random state).
+
+        Returns
+        -------
+        FunctionSample
+            Opaque, pickleable function sample with m features and n
+            correction coefficients.
+
+        Raises
+        ------
+        ValueError
+            If the kernel has no rand_expans method.
+
+        Notes
+        -----
+        Requires exact inference, a constant prior mean, a Gaussian
+        likelihood, and prepared statistics (U, a) for X with the current
+        parameters. The kernel's rand_expans(num_basis, rng=...) must
+        return (W, b, amp), with shapes (m, d), (m,), and scalar, such that
+        the expected feature inner product equals get_cov with the same
+        parameters. Only method availability is checked; custom kernels
+        violating this condition have no moment guarantees. gp.cov.Gauss
+        satisfies it. The prior sample uses random features, while the
+        data correction uses the exact kernel.
+        """
+        if not hasattr(self.prior.cov, "rand_expans"):
+            raise ValueError(
+                "Thompson sampling in a continuous space needs a kernel "
+                "with rand_expans; got " + type(self.prior.cov).__name__
+            )
+        rng = get_rng(rng)
+        # Reusing cached features would lose the posterior second-moment
+        # agreement after averaging over independently drawn bases.
+        basis_params = self.prior.cov.rand_expans(num_basis, rng=rng)
+        basis = blm.basis.Fourier(basis_params)
+        theta = rng.standard_normal(num_basis)
+        # Omitting jitter here would underestimate the posterior covariance
+        # because the prepared Cholesky factor includes it.
+        eps = np.sqrt(self.lik.trans_params() ** 2 + 1e-8) * rng.standard_normal(
+            X.shape[0]
+        )
+        U, a = self.stats
+        residual = basis.get_basis(X).dot(theta) + eps
+        correction = a - alpha * scipy.linalg.cho_solve(
+            (U, False), residual, check_finite=False
+        )
+        return FunctionSample(basis_params, alpha * theta, correction)
+
+    def evaluate_function_sample(self, sample, X, Z):
+        """Evaluate a fixed function sample without consuming random numbers.
+
+        Parameters
+        ----------
+        sample: FunctionSample
+            Opaque value returned by draw_function_sample.
+        X: numpy.ndarray
+            Training inputs of shape (n, d) used to draw the sample.
+        Z: numpy.ndarray
+            Evaluation inputs of shape (ntest, d).
+
+        Returns
+        -------
+        numpy.ndarray
+            Function values of shape (ntest,).
+
+        Notes
+        -----
+        Requires the same training inputs and model parameters used to draw
+        the sample, exact inference, a Gaussian likelihood, and a constant
+        prior mean. The kernel's random features must have expected inner
+        products equal to get_cov; see draw_function_sample for the
+        rand_expans contract. Prepared statistics are not needed to evaluate.
+        """
+        basis = blm.basis.Fourier(sample.basis_params)
+        return (
+            self.prior.get_mean(Z.shape[0])
+            + basis.get_basis(Z).dot(sample.weights)
+            + self.prior.get_cov(Z, X).dot(sample.correction)
+        )
 
     def post_sampling(self, X, Z, params=None, N=1, alpha=1, rng=None):
         """
