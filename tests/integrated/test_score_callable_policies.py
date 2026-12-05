@@ -772,6 +772,9 @@ def _builtin_pairs():
                 lambda p: score_multi.HypervolumeProbabilityOfImprovement(),
             )
         )
+        if kind == "range_multi":
+            # no Thompson sampling in bayes_search (issue #144)
+            continue
         pairs.append(
             (
                 kind,
@@ -971,7 +974,8 @@ def _alphas(spy, original):
 
 
 @pytest.mark.parametrize("N", [1, 3])
-@pytest.mark.parametrize("kind", ALL_KINDS)
+# range_multi has no Thompson sampling in bayes_search (issue #144)
+@pytest.mark.parametrize("kind", [k for k in ALL_KINDS if k != "range_multi"])
 def test_string_TS_uses_config_alpha_everywhere(kind, N, mocker):
     """With score="TS", every call of score.TS / score_multi.TS receives config.search.alpha."""
     alpha = 0.5

@@ -19,7 +19,8 @@ from physbo.test_functions import multi_objective as mo  # noqa: E402
 KINDS = ["single", "multi", "unified"]
 SCORES = {
     "single": ["EI", "PI", "TS"],
-    "multi": ["HVPI", "EHVI", "TS"],
+    # range_multi has no Thompson sampling in bayes_search (issue #144)
+    "multi": ["HVPI", "EHVI"],
     "unified": ["EI", "PI", "TS"],
 }
 TEST_FUNCTIONS = ["BinhKorn", "ChankongHaimes", "OsyczkaKundu", "ConstrEX"]

@@ -279,12 +279,18 @@ def test_save_load_restores_the_state(kind, rng_mode, predictor, tmp_path):
 # checkpoint of the six policies
 
 
+def checkpoint_score(kind):
+    # range_multi has no Thompson sampling (issue #144); there the optimizer
+    # and the virtual observations draw from the generator
+    return "EHVI" if kind == "range_multi" else "TS"
+
+
 def continue_search(kind, policy, N):
     policy.bayes_search(
         max_num_probes=2,
         num_search_each_probe=N,
         simulator=make_simulator(kind),
-        **search_kwargs(kind, policy, score="TS", predictor="blm"),
+        **search_kwargs(kind, policy, score=checkpoint_score(kind), predictor="blm"),
     )
     return proposals(policy)
 
@@ -308,7 +314,7 @@ def test_checkpoint_resume_is_bit_exact_for_every_policy(kind, rng_mode, N, tmp_
         max_num_probes=1,
         num_search_each_probe=N,
         simulator=sim,
-        **search_kwargs(kind, p, score="TS", predictor="blm"),
+        **search_kwargs(kind, p, score=checkpoint_score(kind), predictor="blm"),
     )
     fname = str(tmp_path / "policy.ckpt")
     p.save_checkpoint(fname)

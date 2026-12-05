@@ -121,6 +121,12 @@ greedy exploitation of the posterior mean :math:`\mu_c (\mathbf{x})`.
    For multi-objective optimization (``discrete_multi`` / ``range_multi``),
    the callable is invoked as ``score(predictor_list, training, test, pareto)``;
    built-in classes are in ``physbo.search.score_multi``.
+   Thompson sampling (``"TS"``) is available in ``discrete_multi`` only:
+   it chooses a point of the Pareto front of a posterior sample over the
+   set of candidates, while ``range_multi`` scores one point at a time, so
+   ``bayes_search`` of ``range_multi`` raises ``ValueError`` for it. In a
+   continuous space, use ``"EHVI"`` or ``"HVPI"``, or ``range_unified``
+   with ``physbo.search.unify.ParEGO`` and ``score="TS"``.
 
 
 - Step3: Experiment (Simulation)
