@@ -112,26 +112,59 @@ class TestRange:
         assert not np.allclose(f_low, f_high)
 
     def test_interactive(self):
+        """The interactive use: random_search and bayes_search without a
+        simulator return the points to be evaluated and leave the history
+        alone; the caller evaluates them and writes the results."""
         actions = self.policy.random_search(
             max_num_probes=1, num_search_each_probe=self.nrand, simulator=None
         )
+        assert actions.shape == (self.nrand, 2)
+        assert np.all((self.min_X <= actions) & (actions <= self.max_X))
+        assert self.policy.history.total_num_search == 0
         targets = self.sim(actions)
         print(actions)
         print(targets)
         self.policy.write(actions, targets)
         physbo.search.utility.show_search_results(self.policy.history, self.nrand)
+        assert self.policy.history.total_num_search == self.nrand
 
-        actions = self.policy.bayes_search(max_num_probes=1, simulator=None, score="TS")
-        targets = self.sim(actions)
-        self.policy.write(actions, targets)
-        physbo.search.utility.show_search_results(self.policy.history, self.nsearch)
-
-        res = self.policy.history
-        best_fx, best_action = res.export_all_sequence_best_fx()
+        # The random points do not depend on the score: their best one is a
+        # reference value of the seed.
+        best_fx, best_action = self.policy.history.export_all_sequence_best_fx()
         ref_best_fx = -0.013715469831508703
         ref_best_action = np.array([0.5677250290816866, 0.5955447029792516])
         assert best_fx[-1] == pytest.approx(ref_best_fx, abs=0.001)
         assert np.allclose(best_action[-1], ref_best_action, atol=0.1)
+
+        new_actions = self.policy.bayes_search(
+            max_num_probes=1, simulator=None, score="TS"
+        )
+        # one point of the box, which is not in the history until written
+        assert new_actions.shape == (1, 2)
+        assert np.all((self.min_X <= new_actions) & (new_actions <= self.max_X))
+        assert self.policy.history.total_num_search == self.nrand
+        new_targets = self.sim(new_actions)
+        self.policy.write(new_actions, new_targets)
+        physbo.search.utility.show_search_results(self.policy.history, self.nsearch)
+
+        # The point of Thompson sampling follows a posterior sample, so its
+        # value is not fixed here: only what holds whichever point it is.
+        res = self.policy.history
+        N = self.nrand + 1
+        assert res.total_num_search == N
+        np.testing.assert_array_equal(
+            res.action_X[:N], np.vstack([actions, new_actions])
+        )
+        np.testing.assert_array_equal(
+            res.fx[:N], np.concatenate([targets, new_targets])
+        )
+        best_fx, best_action = res.export_all_sequence_best_fx()
+        assert len(best_fx) == N
+        assert best_fx[-1] == max(best_fx[-2], new_targets[0])
+        assert best_fx[-1] == np.max(res.fx[:N])
+        np.testing.assert_array_equal(
+            best_action[-1], res.action_X[int(np.argmax(res.fx[:N]))]
+        )
 
     def test_policy_with_initial_data(self):
         solution = np.array([[0.5, 0.5]])

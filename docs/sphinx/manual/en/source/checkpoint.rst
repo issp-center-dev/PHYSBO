@@ -126,12 +126,16 @@ otherwise.
 
 .. note::
 
-   With the BLM predictor (``num_rand_basis > 0``), Thompson sampling
-   draws its posterior sample on rank 0 and broadcasts it, so the
-   search result is independent of the number of ranks. With the GP
-   predictor (``num_rand_basis == 0``), Thompson sampling under MPI is
-   a rank-local approximation and the result depends on the number of
-   ranks; the BLM predictor is recommended for TS under MPI.
+   In the discrete policies with the BLM predictor
+   (``num_rand_basis > 0``), Thompson sampling draws its posterior
+   sample on rank 0 and broadcasts it, so the search result is
+   independent of the number of ranks. With the GP predictor
+   (``num_rand_basis == 0``), Thompson sampling in the discrete policies
+   under MPI is a rank-local approximation and the result depends on the
+   number of ranks; the BLM predictor is recommended for TS in the
+   discrete policies under MPI. In ``range`` and ``range_unified``, rank 0
+   draws the posterior sample of a proposal and broadcasts it with either
+   predictor (see :doc:`random_numbers`).
 
 Embedding PHYSBO in another application
 ----------------------------------------
