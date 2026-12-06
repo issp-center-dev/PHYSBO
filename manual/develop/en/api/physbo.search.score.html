@@ -232,22 +232,16 @@ If the predictor is not trained, use this for training.</p></li>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>For predictors with a finite-dimensional posterior sample
-representation (the BLM predictor, i.e. <code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>), the
-sample is a weight vector, drawn once and evaluated at every test
-point. In a parallel run the policies draw it on rank 0 and broadcast
-it (see <a class="reference internal" href="#physbo.search.score.ThompsonSampling" title="physbo.search.score.ThompsonSampling"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThompsonSampling</span></code></a>), so that every rank scores its
-candidates with the same function sample. The GP predictor
-(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>) has no finite sample representation; in a
-parallel run each rank then samples the marginal distribution of its
-own candidates only, which is an approximation: cross-rank
-correlations are ignored, and the result depends on the number of
-ranks. For TS in parallel runs, the BLM predictor is recommended.</p>
+<p>Each direct call draws a new sample jointly over the supplied test
+points. Discrete MPI policies share BLM weights; GP predictors sample
+each rank’s candidates locally, ignoring cross-rank correlations.
+Continuous policies instead fix one function sample per proposal via
+<a class="reference internal" href="#physbo.search.score.ThompsonSampling" title="physbo.search.score.ThompsonSampling"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThompsonSampling</span></code></a>, including for GP predictors.</p>
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="physbo.search.score.ThompsonSampling">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.search.score.</span></span><span class="sig-name descname"><span class="pre">ThompsonSampling</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score.html#ThompsonSampling"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.score.ThompsonSampling" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.search.score.</span></span><span class="sig-name descname"><span class="pre">ThompsonSampling</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_basis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1000</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score.html#ThompsonSampling"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.score.ThompsonSampling" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Callable acquisition function wrapping <a class="reference internal" href="#physbo.search.score.TS" title="physbo.search.score.TS"><code class="xref py py-func docutils literal notranslate"><span class="pre">TS()</span></code></a>.</p>
 <dl class="field-list simple">
@@ -259,14 +253,27 @@ Default is 1.0.</p></li>
 draws from the global <code class="docutils literal notranslate"><span class="pre">numpy.random</span></code> state. An instance given
 to a policy without a generator of its own borrows the policy’s
 (see <code class="xref py py-func docutils literal notranslate"><span class="pre">physbo._rng.attach_rng()</span></code>).</p></li>
+<li><p><strong>num_basis</strong> (<em>int</em><em>, </em><em>optional</em>) – Positive number of random features for GP function samples,
+default 1000. Boolean values are rejected. This does not replace
+the GP with a BLM (unlike the policy’s num_rand_basis).</p></li>
 </ul>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>Each call draws a new posterior sample. In a parallel run the
-policies share one sample between the processes: <a class="reference internal" href="#physbo.search.score.ThompsonSampling.draw" title="physbo.search.score.ThompsonSampling.draw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw()</span></code></a> draws
-it on rank 0, it is broadcast, and <a class="reference internal" href="#physbo.search.score.ThompsonSampling.with_sample" title="physbo.search.score.ThompsonSampling.with_sample"><code class="xref py py-meth docutils literal notranslate"><span class="pre">with_sample()</span></code></a> gives the score
-function evaluating it (see <a class="reference internal" href="#physbo.search.score.share_sample" title="physbo.search.score.share_sample"><code class="xref py py-func docutils literal notranslate"><span class="pre">share_sample()</span></code></a>).</p>
+<p>Direct calls draw a new posterior sample. Continuous range policies
+fix one sample per proposal, including one per virtual-observation
+model. BLM uses posterior weights; GP approximates the prior sample
+with random features and conditions it using the exact kernel.
+GP kernels must support <code class="docutils literal notranslate"><span class="pre">rand_expans</span></code>; otherwise sampling raises
+ValueError. Custom kernels must satisfy the random-feature covariance
+contract of <code class="docutils literal notranslate"><span class="pre">draw_function_sample</span></code>. User callables are not fixed.
+Discrete policies retain their existing sampling behavior.
+Overriding <code class="docutils literal notranslate"><span class="pre">__call__</span></code> in a subclass does not affect proposals in
+range policies. Override <code class="docutils literal notranslate"><span class="pre">draw_function</span></code> or <code class="docutils literal notranslate"><span class="pre">with_sample</span></code> to
+customize that behavior.</p>
+<p>Fixed samples are local to a proposal and are not checkpointed.
+Supply the same score settings on resume; an explicitly supplied
+generator’s state and num_basis are not saved by policy checkpoints.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
@@ -284,16 +291,54 @@ a predictor without one (the GP predictor), which then samples
 in each call.</p>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="physbo.search.score.ThompsonSampling.draw_function">
+<span class="sig-name descname"><span class="pre">draw_function</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">predictor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score.html#ThompsonSampling.draw_function"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.score.ThompsonSampling.draw_function" title="Link to this definition"></a></dt>
+<dd><p>Draw a posterior function sample for continuous optimization.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>predictor</strong> (<em>predictor object</em>) – BLM or a predictor supporting function samples.</p></li>
+<li><p><strong>training</strong> (<a class="reference internal" href="physbo.html#physbo.Variable" title="physbo.Variable"><em>physbo.Variable</em></a>) – Training data.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Opaque GP function sample or BLM weight vector.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>object</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If the predictor cannot draw a function sample.</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="physbo.search.score.ThompsonSampling.name">
 <span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'TS'</span></span><a class="headerlink" href="#physbo.search.score.ThompsonSampling.name" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="physbo.search.score.ThompsonSampling.num_basis">
+<span class="sig-name descname"><span class="pre">num_basis</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000</span></span><a class="headerlink" href="#physbo.search.score.ThompsonSampling.num_basis" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.search.score.ThompsonSampling.with_sample">
 <span class="sig-name descname"><span class="pre">with_sample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sample</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score.html#ThompsonSampling.with_sample"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.score.ThompsonSampling.with_sample" title="Link to this definition"></a></dt>
-<dd><p>The score function evaluating <code class="docutils literal notranslate"><span class="pre">sample</span></code> from <a class="reference internal" href="#physbo.search.score.ThompsonSampling.draw" title="physbo.search.score.ThompsonSampling.draw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw()</span></code></a>, or
-this object if <code class="docutils literal notranslate"><span class="pre">sample</span></code> is None.</p>
+<dd><p>Return a deterministic score for a posterior sample.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>sample</strong> (<em>object</em><em> or </em><em>None</em>) – GP function sample or BLM weights from draw_function or draw.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Score with values of shape (ntest,), or self for None.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>callable</p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>

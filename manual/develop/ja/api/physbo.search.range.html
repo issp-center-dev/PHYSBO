@@ -401,7 +401,17 @@ Here, action is an integer which represents the index of the candidate.</p></li>
 <code class="docutils literal notranslate"><span class="pre">score(predictor,</span> <span class="pre">training,</span> <span class="pre">test)</span></code> returning a numpy.ndarray of
 shape (test.X.shape[0],), with larger values preferred. Empty test
 data skips the callable. Under MPI, the callable evaluates local
-points and must not perform collective communication.</p></li>
+points and must not perform collective communication.
+Built-in TS fixes one posterior function sample per proposal
+(one per virtual-observation model for later batch points).
+For a GP, <code class="docutils literal notranslate"><span class="pre">ThompsonSampling(num_basis=1000)</span></code> controls the
+number of random features used to approximate the prior sample;
+the data correction uses the exact kernel. Kernels without
+<code class="docutils literal notranslate"><span class="pre">rand_expans</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. The <code class="docutils literal notranslate"><span class="pre">num_rand_basis</span></code>
+argument selects a BLM instead. User callables are not fixed.
+Samples are not saved in checkpoints. When resuming at a step
+boundary, supply the same score settings and restore the state
+of any explicitly supplied random number generator.</p></li>
 <li><p><strong>interval</strong> (<em>int</em>) -- The interval number of learning the hyper parameter.
 If you set the negative value to interval, the hyper parameter learning is not performed.
 If you set zero to interval, the hyper parameter learning is performed only at the first step.

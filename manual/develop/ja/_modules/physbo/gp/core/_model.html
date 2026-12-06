@@ -100,6 +100,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">...</span><span class="w"> </span><span class="kn">import</span> <span class="n">_mpi</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...</span><span class="w"> </span><span class="kn">import</span> <span class="n">blm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_num_basis</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">cov</span><span class="p">,</span> <span class="n">inf</span><span class="p">,</span> <span class="n">lik</span><span class="p">,</span> <span class="n">mean</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">learning</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._prior</span><span class="w"> </span><span class="kn">import</span> <span class="n">Prior</span>
@@ -169,6 +170,18 @@
             <span class="n">jitter</span> <span class="o">*=</span> <span class="mi">100</span>
     <span class="n">z</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">ndata</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">z</span> <span class="o">@</span> <span class="n">L</span><span class="o">.</span><span class="n">T</span>
+
+
+<div class="viewcode-block" id="FunctionSample">
+<a class="viewcode-back" href="../../../../api/physbo.gp.core.html#physbo.gp.FunctionSample">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">FunctionSample</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Opaque, pickleable representation of one GP function sample."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">basis_params</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">correction</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">basis_params</span> <span class="o">=</span> <span class="n">basis_params</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="n">weights</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">correction</span> <span class="o">=</span> <span class="n">correction</span></div>
+
 
 
 <div class="viewcode-block" id="Model">
@@ -523,6 +536,103 @@
             <span class="n">post_fcov</span> <span class="o">=</span> <span class="n">inf</span><span class="o">.</span><span class="n">exact</span><span class="o">.</span><span class="n">get_post_fcov</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">Z</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">diag</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">post_fcov</span></div>
+
+
+<div class="viewcode-block" id="Model.draw_function_sample">
+<a class="viewcode-back" href="../../../../api/physbo.gp.core.html#physbo.gp.Model.draw_function_sample">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">draw_function_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">num_basis</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Draw a function using random features and exact conditioning.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        X: numpy.ndarray</span>
+<span class="sd">            Training inputs of shape (n, d), matching the prepared statistics.</span>
+<span class="sd">        num_basis: int</span>
+<span class="sd">            Number of random Fourier features, m.</span>
+<span class="sd">        alpha: float, optional</span>
+<span class="sd">            Scale of deviations from the posterior mean (default: 1.0).</span>
+<span class="sd">        rng: rng object, optional</span>
+<span class="sd">            Random generator (default: global numpy.random state).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        FunctionSample</span>
+<span class="sd">            Opaque, pickleable function sample with m features and n</span>
+<span class="sd">            correction coefficients.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the kernel has no rand_expans method.</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        Requires exact inference, a constant prior mean, a Gaussian</span>
+<span class="sd">        likelihood, and prepared statistics (U, a) for X with the current</span>
+<span class="sd">        parameters. The kernel's rand_expans(num_basis, rng=...) must</span>
+<span class="sd">        return (W, b, amp), with shapes (m, d), (m,), and scalar, such that</span>
+<span class="sd">        the expected feature inner product equals get_cov with the same</span>
+<span class="sd">        parameters. Only method availability is checked; custom kernels</span>
+<span class="sd">        violating this condition have no moment guarantees. gp.cov.Gauss</span>
+<span class="sd">        satisfies it. The prior sample uses random features, while the</span>
+<span class="sd">        data correction uses the exact kernel.</span>
+<span class="sd">        """</span>
+        <span class="n">validate_num_basis</span><span class="p">(</span><span class="n">num_basis</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">cov</span><span class="p">,</span> <span class="s2">"rand_expans"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"a function sample needs a kernel "</span>
+                <span class="s2">"with rand_expans; got "</span> <span class="o">+</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">cov</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+            <span class="p">)</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
+        <span class="c1"># Reusing cached features would lose the posterior second-moment</span>
+        <span class="c1"># agreement after averaging over independently drawn bases.</span>
+        <span class="n">basis_params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">cov</span><span class="o">.</span><span class="n">rand_expans</span><span class="p">(</span><span class="n">num_basis</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+        <span class="n">basis</span> <span class="o">=</span> <span class="n">blm</span><span class="o">.</span><span class="n">basis</span><span class="o">.</span><span class="n">Fourier</span><span class="p">(</span><span class="n">basis_params</span><span class="p">)</span>
+        <span class="n">theta</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">num_basis</span><span class="p">)</span>
+        <span class="c1"># Omitting jitter here would underestimate the posterior covariance</span>
+        <span class="c1"># because the prepared Cholesky factor includes it.</span>
+        <span class="n">lik_params</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">decomp_params</span><span class="p">()</span>
+        <span class="n">noise_var</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lik</span><span class="o">.</span><span class="n">trans_params</span><span class="p">(</span><span class="n">lik_params</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">inf</span><span class="o">.</span><span class="n">exact</span><span class="o">.</span><span class="n">JITTER</span>
+        <span class="n">eps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">noise_var</span><span class="p">)</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">U</span><span class="p">,</span> <span class="n">a</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">stats</span>
+        <span class="n">residual</span> <span class="o">=</span> <span class="n">basis</span><span class="o">.</span><span class="n">get_basis</span><span class="p">(</span><span class="n">X</span><span class="p">)</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">theta</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span>
+        <span class="n">correction</span> <span class="o">=</span> <span class="n">a</span> <span class="o">-</span> <span class="n">alpha</span> <span class="o">*</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cho_solve</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span> <span class="n">residual</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">FunctionSample</span><span class="p">(</span><span class="n">basis_params</span><span class="p">,</span> <span class="n">alpha</span> <span class="o">*</span> <span class="n">theta</span><span class="p">,</span> <span class="n">correction</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Model.evaluate_function_sample">
+<a class="viewcode-back" href="../../../../api/physbo.gp.core.html#physbo.gp.Model.evaluate_function_sample">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_function_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">Z</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Evaluate a fixed function sample without consuming random numbers.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sample: FunctionSample</span>
+<span class="sd">            Opaque value returned by draw_function_sample.</span>
+<span class="sd">        X: numpy.ndarray</span>
+<span class="sd">            Training inputs of shape (n, d) used to draw the sample.</span>
+<span class="sd">        Z: numpy.ndarray</span>
+<span class="sd">            Evaluation inputs of shape (ntest, d).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            Function values of shape (ntest,).</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        Requires the same training inputs and model parameters used to draw</span>
+<span class="sd">        the sample, including the kernel parameters and constant prior</span>
+<span class="sd">        mean. Prepared statistics are not needed to evaluate.</span>
+<span class="sd">        """</span>
+        <span class="n">basis</span> <span class="o">=</span> <span class="n">blm</span><span class="o">.</span><span class="n">basis</span><span class="o">.</span><span class="n">Fourier</span><span class="p">(</span><span class="n">sample</span><span class="o">.</span><span class="n">basis_params</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_mean</span><span class="p">(</span><span class="n">Z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="o">+</span> <span class="n">basis</span><span class="o">.</span><span class="n">get_basis</span><span class="p">(</span><span class="n">Z</span><span class="p">)</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">sample</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
+            <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">Z</span><span class="p">,</span> <span class="n">X</span><span class="p">)</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">sample</span><span class="o">.</span><span class="n">correction</span><span class="p">)</span>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Model.post_sampling">

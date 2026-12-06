@@ -173,7 +173,9 @@ uses itself; it is not connected to the policy’s generator.</p></li>
 <code class="docutils literal notranslate"><span class="pre">rng</span></code> specification to the policy on every rank. The quantities that
 all ranks must agree on are drawn on rank 0 and broadcast: the
 hyperparameters of the model, the random Fourier basis, the posterior
-sample of Thompson sampling with the Bayesian linear model, the virtual
+sample of Thompson sampling with the Bayesian linear model in discrete
+policies, the fixed function samples of <code class="docutils literal notranslate"><span class="pre">range</span></code> and <code class="docutils literal notranslate"><span class="pre">range_unified</span></code>
+(including those with a Gaussian process), the virtual
 observations of a multi-point proposal, the unified objective of the
 unified policies (for which ParEGO draws its weights), the point returned
 by the random optimizer, the random points of
@@ -184,19 +186,30 @@ by each rank for its own share of the candidates. As a consequence, the
 random number streams of the ranks do not stay in step with each other
 (rank 0 draws more than the others); this is harmless, because every
 quantity that affects the search on more than one rank is broadcast.</p>
-<p>With the Bayesian linear model (<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>), Thompson
-sampling therefore proposes the same points as a serial run with the
-same seed, whatever the number of ranks. With the Gaussian process
-predictor (<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>) the posterior sample has no finite
-representation that could be broadcast, so each rank samples the
-posterior of its own candidates only: the correlations between
-candidates on different ranks are ignored, and the proposals depend on
-the number of ranks. For Thompson sampling in parallel runs the Bayesian
-linear model is recommended.</p>
-<p><code class="docutils literal notranslate"><span class="pre">get_score</span></code> with <code class="docutils literal notranslate"><span class="pre">parallel=True</span></code> (the default) splits the candidates
-over the ranks and draws the Thompson sample on rank 0; with
-<code class="docutils literal notranslate"><span class="pre">parallel=False</span></code> each rank scores the candidates it was given with a
-sample of its own.</p>
+<p>For <code class="docutils literal notranslate"><span class="pre">range</span></code> and <code class="docutils literal notranslate"><span class="pre">range_unified</span></code>, rank 0 draws the fixed function
+samples for Thompson sampling and broadcasts them before optimization,
+with either a Gaussian process or a Bayesian linear model. Errors while
+drawing samples propagate to every rank. Evaluating a sample requires no
+collective communication.</p>
+<p>For discrete policies with a Bayesian linear model (<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>),
+Thompson sampling proposes the same points as a serial run with the same
+seed, whatever the number of ranks. With a Gaussian process predictor
+(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>), each rank samples the posterior of its own
+candidates. Correlations between candidates on different ranks are ignored,
+so the proposals depend on the number of ranks. For Thompson sampling in
+parallel discrete searches, the Bayesian linear model is recommended.</p>
+<p>Direct calls to <code class="docutils literal notranslate"><span class="pre">get_score</span></code> draw a new sample on each call. In discrete
+policies, <code class="docutils literal notranslate"><span class="pre">parallel=True</span></code> (the default) splits the candidates over the
+ranks and shares BLM weights drawn on rank 0; GP samples are drawn locally.
+With <code class="docutils literal notranslate"><span class="pre">parallel=False</span></code>, each rank draws its own sample for either model.
+In <code class="docutils literal notranslate"><span class="pre">range</span></code> and <code class="docutils literal notranslate"><span class="pre">range_unified</span></code>, each rank draws its own sample for
+either model, even with <code class="docutils literal notranslate"><span class="pre">parallel=True</span></code>.</p>
+<p>Fixed samples are local to a proposal and are not saved in checkpoints.
+Saving and resuming at step boundaries reproduces an uninterrupted run
+when sampling uses the policy’s random number generator. Supply the same
+score settings when resuming. The <code class="docutils literal notranslate"><span class="pre">num_basis</span></code> setting and the state of a
+random number generator explicitly supplied to <code class="docutils literal notranslate"><span class="pre">ThompsonSampling</span></code> are
+not saved in policy checkpoints, so users must manage that generator’s state.</p>
 </section>
 </section>
 

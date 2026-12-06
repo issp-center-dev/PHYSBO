@@ -99,6 +99,8 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">_mpi</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">attach_rng</span><span class="p">,</span> <span class="n">get_rng</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_num_basis</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..gp.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">FunctionSample</span>
 
 <span class="n">_SQRT_2PI</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
 
@@ -281,17 +283,11 @@
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
-<span class="sd">    For predictors with a finite-dimensional posterior sample</span>
-<span class="sd">    representation (the BLM predictor, i.e. ``num_rand_basis &gt; 0``), the</span>
-<span class="sd">    sample is a weight vector, drawn once and evaluated at every test</span>
-<span class="sd">    point. In a parallel run the policies draw it on rank 0 and broadcast</span>
-<span class="sd">    it (see :class:`ThompsonSampling`), so that every rank scores its</span>
-<span class="sd">    candidates with the same function sample. The GP predictor</span>
-<span class="sd">    (``num_rand_basis == 0``) has no finite sample representation; in a</span>
-<span class="sd">    parallel run each rank then samples the marginal distribution of its</span>
-<span class="sd">    own candidates only, which is an approximation: cross-rank</span>
-<span class="sd">    correlations are ignored, and the result depends on the number of</span>
-<span class="sd">    ranks. For TS in parallel runs, the BLM predictor is recommended.</span>
+<span class="sd">    Each direct call draws a new sample jointly over the supplied test</span>
+<span class="sd">    points. Discrete MPI policies share BLM weights; GP predictors sample</span>
+<span class="sd">    each rank's candidates locally, ignoring cross-rank correlations.</span>
+<span class="sd">    Continuous policies instead fix one function sample per proposal via</span>
+<span class="sd">    :class:`ThompsonSampling`, including for GP predictors.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_post_sample_params"</span><span class="p">):</span>
         <span class="n">w_hat</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">draw_post_sample_params</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
@@ -411,13 +407,28 @@
 <span class="sd">        draws from the global ``numpy.random`` state. An instance given</span>
 <span class="sd">        to a policy without a generator of its own borrows the policy's</span>
 <span class="sd">        (see :func:`physbo._rng.attach_rng`).</span>
+<span class="sd">    num_basis : int, optional</span>
+<span class="sd">        Positive number of random features for GP function samples,</span>
+<span class="sd">        default 1000. Boolean values are rejected. This does not replace</span>
+<span class="sd">        the GP with a BLM (unlike the policy's num_rand_basis).</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
-<span class="sd">    Each call draws a new posterior sample. In a parallel run the</span>
-<span class="sd">    policies share one sample between the processes: :meth:`draw` draws</span>
-<span class="sd">    it on rank 0, it is broadcast, and :meth:`with_sample` gives the score</span>
-<span class="sd">    function evaluating it (see :func:`share_sample`).</span>
+<span class="sd">    Direct calls draw a new posterior sample. Continuous range policies</span>
+<span class="sd">    fix one sample per proposal, including one per virtual-observation</span>
+<span class="sd">    model. BLM uses posterior weights; GP approximates the prior sample</span>
+<span class="sd">    with random features and conditions it using the exact kernel.</span>
+<span class="sd">    GP kernels must support ``rand_expans``; otherwise sampling raises</span>
+<span class="sd">    ValueError. Custom kernels must satisfy the random-feature covariance</span>
+<span class="sd">    contract of ``draw_function_sample``. User callables are not fixed.</span>
+<span class="sd">    Discrete policies retain their existing sampling behavior.</span>
+<span class="sd">    Overriding ``__call__`` in a subclass does not affect proposals in</span>
+<span class="sd">    range policies. Override ``draw_function`` or ``with_sample`` to</span>
+<span class="sd">    customize that behavior.</span>
+
+<span class="sd">    Fixed samples are local to a proposal and are not checkpointed.</span>
+<span class="sd">    Supply the same score settings on resume; an explicitly supplied</span>
+<span class="sd">    generator's state and num_basis are not saved by policy checkpoints.</span>
 
 <span class="sd">    See Also</span>
 <span class="sd">    --------</span>
@@ -425,8 +436,11 @@
 <span class="sd">    """</span>
 
     <span class="n">name</span> <span class="o">=</span> <span class="s2">"TS"</span>
+    <span class="n">num_basis</span> <span class="o">=</span> <span class="mi">1000</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_basis</span><span class="o">=</span><span class="mi">1000</span><span class="p">):</span>
+        <span class="n">validate_num_basis</span><span class="p">(</span><span class="n">num_basis</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_basis</span> <span class="o">=</span> <span class="n">num_basis</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
 
@@ -451,11 +465,52 @@
         <span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="ThompsonSampling.draw_function">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ThompsonSampling.draw_function">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">draw_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Draw a posterior function sample for continuous optimization.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        predictor : predictor object</span>
+<span class="sd">            BLM or a predictor supporting function samples.</span>
+<span class="sd">        training : physbo.Variable</span>
+<span class="sd">            Training data.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        object</span>
+<span class="sd">            Opaque GP function sample or BLM weight vector.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the predictor cannot draw a function sample.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_post_sample_params"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">draw</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_function_sample"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">draw_function_sample</span><span class="p">(</span>
+                <span class="n">training</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_basis</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
+            <span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"predictor cannot draw a posterior function sample"</span><span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="ThompsonSampling.with_sample">
 <a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ThompsonSampling.with_sample">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">with_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""The score function evaluating ``sample`` from :meth:`draw`, or</span>
-<span class="sd">        this object if ``sample`` is None."""</span>
+<span class="w">        </span><span class="sd">"""Return a deterministic score for a posterior sample.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sample : object or None</span>
+<span class="sd">            GP function sample or BLM weights from draw_function or draw.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        callable</span>
+<span class="sd">            Score with values of shape (ntest,), or self for None.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">sample</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span>
         <span class="k">return</span> <span class="n">_SampledThompsonSampling</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span></div>
@@ -472,6 +527,12 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">sample</span> <span class="o">=</span> <span class="n">sample</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+        <span class="c1"># Method presence cannot distinguish weights from GP samples when</span>
+        <span class="c1"># a custom predictor implements both sampling APIs.</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">,</span> <span class="n">FunctionSample</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">evaluate_function_sample</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
         <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">evaluate_post_sample</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
 
 
@@ -524,6 +585,77 @@
         <span class="n">samples</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">samples</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draw_function</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">):</span>
+    <span class="n">sample</span> <span class="o">=</span> <span class="n">mode</span><span class="o">.</span><span class="n">draw_function</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sample</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Thompson sampling requires a fixed function sample; got None"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sample</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fix_sample</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Fix one function sample for a continuous proposal.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mode : callable</span>
+<span class="sd">        Only ThompsonSampling instances (including subclasses) are fixed.</span>
+<span class="sd">    predictor : predictor object</span>
+<span class="sd">        Predictor of the proposal model.</span>
+<span class="sd">    training : physbo.Variable</span>
+<span class="sd">        Training data of the proposal model.</span>
+<span class="sd">    comm : MPI.Comm or None</span>
+<span class="sd">        Communicator. Rank 0 draws and broadcasts the sample and errors.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    callable</span>
+<span class="sd">        Score evaluating the fixed sample, or the unchanged mode.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">ThompsonSampling</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mode</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">comm</span><span class="o">.</span><span class="n">Get_rank</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">sample</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span>
+            <span class="n">comm</span><span class="p">,</span> <span class="n">_draw_function</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">sample</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">sample</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">mode</span><span class="o">.</span><span class="n">with_sample</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fix_samples</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">models</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Draw one fixed function sample per virtual-observation model.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mode : callable</span>
+<span class="sd">        Only ThompsonSampling instances (including subclasses) are sampled.</span>
+<span class="sd">    models : callable</span>
+<span class="sd">        ``models(k)`` returns predictor and training data for model k.</span>
+<span class="sd">    K : int</span>
+<span class="sd">        Number of models.</span>
+<span class="sd">    comm : MPI.Comm or None</span>
+<span class="sd">        Communicator. Rank 0 draws and broadcasts samples and errors.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list or None</span>
+<span class="sd">        K opaque samples, or None for other acquisition functions.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">ThompsonSampling</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">comm</span><span class="o">.</span><span class="n">Get_rank</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">samples</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span>
+            <span class="n">comm</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="p">[</span><span class="n">_draw_function</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="o">*</span><span class="n">models</span><span class="p">(</span><span class="n">k</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K</span><span class="p">)]</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">samples</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">samples</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">samples</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">samples</span>
 
 
 <div class="viewcode-block" id="UpperConfidenceBound">

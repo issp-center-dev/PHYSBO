@@ -145,6 +145,17 @@ PIスコアは、現在得られている <span class="math notranslate nohighli
 <p>ここで <span class="math notranslate nohighlight">\(\beta \geq 0\)</span> は活用(exploitation)と探索(exploration)のトレードオフを調整するパラメータです。
 <span class="math notranslate nohighlight">\(\beta\)</span> を大きくすると予測の不確かさ <span class="math notranslate nohighlight">\(\sigma_c (\mathbf{x})\)</span> を重視した探索的な選択になり、
 <span class="math notranslate nohighlight">\(\beta = 0\)</span> のときは予測平均 <span class="math notranslate nohighlight">\(\mu_c (\mathbf{x})\)</span> を貪欲に最大化する選択になります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">range</span></code> と <code class="docutils literal notranslate"><span class="pre">range_unified</span></code> の組み込み TS は、最適化器の 1 回の呼び出し中、
+逐次実行でも事後関数サンプルを 1 本に固定します。バッチの 2 点目以降は、仮想観測を加えた
+モデルごとに 1 本を固定します。BLM は重みをサンプルします。GP はランダム特徴で
+事前サンプルを近似し、データによる補正は厳密なカーネルで行います
+(pathwise conditioning; <a class="reference external" href="https://proceedings.mlr.press/v119/wilson20a.html">Wilson et al., ICML 2020</a>)。
+<code class="docutils literal notranslate"><span class="pre">physbo.search.score.ThompsonSampling(num_basis=1000)</span></code> で正の特徴数を指定できます。
+これは GP を BLM に置き換える <code class="docutils literal notranslate"><span class="pre">num_rand_basis</span></code> とは別の設定です。
+<code class="docutils literal notranslate"><span class="pre">rand_expans</span></code> のないカーネルは <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> になります。
+固定するのは組み込みの <code class="docutils literal notranslate"><span class="pre">ThompsonSampling</span></code> とそのサブクラスだけで、利用者の callable の
+動作は変えません。直接の <code class="docutils literal notranslate"><span class="pre">get_score(&quot;TS&quot;,</span> <span class="pre">xs=...)</span></code> は、呼び出しごとに渡した点集合で
+新しい同時サンプルを引く従来の動作を保ちます。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>獲得関数は <code class="docutils literal notranslate"><span class="pre">bayes_search</span></code> の <code class="docutils literal notranslate"><span class="pre">score</span></code> 引数、または <code class="docutils literal notranslate"><span class="pre">get_score</span></code> の <code class="docutils literal notranslate"><span class="pre">mode</span></code> 引数で選択します。

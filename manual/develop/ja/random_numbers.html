@@ -170,7 +170,8 @@ policy の生成器を使い、<code class="docutils literal notranslate"><span 
 policy に同じ <code class="docutils literal notranslate"><span class="pre">rng</span></code> 指定を与えてください。全 rank が一致させる必要の
 ある量は rank 0 で引いてブロードキャストします。モデルのハイパー
 パラメータ、ランダムフーリエ基底、ベイズ線形モデルでの Thompson
-sampling の事後サンプル、複数点提案の仮想観測値、unified 系 policy の統一した
+sampling の離散系 policy での事後サンプル、<code class="docutils literal notranslate"><span class="pre">range</span></code> と <code class="docutils literal notranslate"><span class="pre">range_unified</span></code> の
+固定関数サンプル(GP の場合も含みます)、複数点提案の仮想観測値、unified 系 policy の統一した
 目的関数(ParEGO はここで重みを引きます)、
 ランダム最適化器が返す点、<code class="docutils literal notranslate"><span class="pre">constraint</span></code> つきの range 系 policy における
 <code class="docutils literal notranslate"><span class="pre">random_search</span></code> のランダムな点(他の rank は同じ個数の点を引き、生成器を
@@ -178,16 +179,27 @@ rank 0 と揃えます)、シミュレータの結果がこれにあたります
 が自分の担当する候補について引きます。その結果、各 rank の乱数列は
 互いに揃いません(rank 0 が他より多く引きます)が、複数の rank の探索に
 影響する量はすべてブロードキャストされるので問題ありません。</p>
-<p>したがってベイズ線形モデル(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>)では、Thompson
-sampling は rank 数によらず、同じ seed の逐次実行と同じ点を提案します。
-ガウス過程の predictor(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>)では事後サンプルに
-ブロードキャストできる有限次元の表現がないため、各 rank は自分の候補に
-ついてだけ事後分布からサンプルします。異なる rank 上の候補間の相関は
-無視され、提案は rank 数に依存します。並列実行で Thompson sampling を
-使う場合はベイズ線形モデルを推奨します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">get_score</span></code> は <code class="docutils literal notranslate"><span class="pre">parallel=True``(デフォルト)では候補を</span> <span class="pre">rank</span> <span class="pre">に分割し、</span>
-<span class="pre">Thompson</span> <span class="pre">sampling</span> <span class="pre">のサンプルを</span> <span class="pre">rank</span> <span class="pre">0</span> <span class="pre">で引きます。``parallel=False</span></code> では
-各 rank が与えられた候補を自分のサンプルで採点します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">range</span></code> と <code class="docutils literal notranslate"><span class="pre">range_unified</span></code> の Thompson sampling では、GP・BLM ともに、
+最適化の前に rank 0 で固定関数サンプルを引き、全 rank に共有します。
+サンプル生成時の例外も全 rank に伝播します。
+サンプルの評価には collective 通信を必要としません。</p>
+<p>離散系 policy でベイズ線形モデル(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>)を使う場合、
+Thompson sampling は rank 数によらず、同じ seed の逐次実行と同じ点を提案します。
+ガウス過程 predictor (<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>)を使う場合は、各 rank が自分の
+担当する候補の事後サンプルを引きます。異なる rank の候補間の相関は無視するため、
+提案は rank 数に依存します。離散系の並列探索で Thompson sampling を使う場合は、
+ベイズ線形モデルを推奨します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">get_score</span></code> を直接呼ぶと、呼び出しごとに新しいサンプルを引きます。
+離散系 policy では、<code class="docutils literal notranslate"><span class="pre">parallel=True</span></code> (デフォルト)のとき候補を rank 間で分割し、
+BLM の重みは rank 0 で引いて共有します。GP のサンプルは各 rank で引きます。
+<code class="docutils literal notranslate"><span class="pre">parallel=False</span></code> では、どちらのモデルも各 rank でサンプルを引きます。
+<code class="docutils literal notranslate"><span class="pre">range</span></code> と <code class="docutils literal notranslate"><span class="pre">range_unified</span></code> では、<code class="docutils literal notranslate"><span class="pre">parallel=True</span></code> の場合も含め、
+どちらのモデルも各 rank でサンプルを引きます。</p>
+<p>固定サンプルは提案内の一時的な値で、チェックポイントには保存しません。
+policy の乱数生成器を使う場合、ステップの境界で保存・再開すれば中断しない場合と
+一致します。再開時には同じスコア設定を渡してください。<code class="docutils literal notranslate"><span class="pre">num_basis</span></code> と、
+<code class="docutils literal notranslate"><span class="pre">ThompsonSampling</span></code> に明示的に渡した乱数生成器の状態は policy のチェックポイントに
+保存されないため、その生成器の状態は利用者が管理してください。</p>
 </section>
 </section>
 

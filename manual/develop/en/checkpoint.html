@@ -209,12 +209,16 @@ that saved the checkpoint; <code class="docutils literal notranslate"><span clas
 otherwise.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>With the BLM predictor (<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>), Thompson sampling
-draws its posterior sample on rank 0 and broadcasts it, so the
-search result is independent of the number of ranks. With the GP
-predictor (<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>), Thompson sampling under MPI is
-a rank-local approximation and the result depends on the number of
-ranks; the BLM predictor is recommended for TS under MPI.</p>
+<p>In the discrete policies with the BLM predictor
+(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>), Thompson sampling draws its posterior
+sample on rank 0 and broadcasts it, so the search result is
+independent of the number of ranks. With the GP predictor
+(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>), Thompson sampling in the discrete policies
+under MPI is a rank-local approximation and the result depends on the
+number of ranks; the BLM predictor is recommended for TS in the
+discrete policies under MPI. In <code class="docutils literal notranslate"><span class="pre">range</span></code> and <code class="docutils literal notranslate"><span class="pre">range_unified</span></code>, rank 0
+draws the posterior sample of a proposal and broadcasts it with either
+predictor (see <a class="reference internal" href="random_numbers.html"><span class="doc">Random numbers and reproducibility</span></a>).</p>
 </div>
 </section>
 <section id="embedding-physbo-in-another-application">

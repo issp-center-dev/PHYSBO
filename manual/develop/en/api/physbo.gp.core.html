@@ -145,6 +145,13 @@
 <section id="module-physbo.gp.core">
 <span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-physbo.gp.core" title="Link to this heading"></a></h2>
 <dl class="py class">
+<dt class="sig sig-object py" id="physbo.gp.core.FunctionSample">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.</span></span><span class="sig-name descname"><span class="pre">FunctionSample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">basis_params</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">correction</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/_model.html#FunctionSample"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.FunctionSample" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Opaque, pickleable representation of one GP function sample.</p>
+</dd></dl>
+
+<dl class="py class">
 <dt class="sig sig-object py" id="physbo.gp.core.Model">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.</span></span><span class="sig-name descname"><span class="pre">Model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lik</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mean</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cov</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inf</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'exact'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/_model.html#Model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.Model" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
@@ -217,6 +224,42 @@
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="physbo.gp.core.Model.draw_function_sample">
+<span class="sig-name descname"><span class="pre">draw_function_sample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_basis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/_model.html#Model.draw_function_sample"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.Model.draw_function_sample" title="Link to this definition"></a></dt>
+<dd><p>Draw a function using random features and exact conditioning.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<em>numpy.ndarray</em>) – Training inputs of shape (n, d), matching the prepared statistics.</p></li>
+<li><p><strong>num_basis</strong> (<em>int</em>) – Number of random Fourier features, m.</p></li>
+<li><p><strong>alpha</strong> (<em>float</em><em>, </em><em>optional</em>) – Scale of deviations from the posterior mean (default: 1.0).</p></li>
+<li><p><strong>rng</strong> (<em>rng object</em><em>, </em><em>optional</em>) – Random generator (default: global numpy.random state).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Opaque, pickleable function sample with m features and n
+correction coefficients.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#physbo.gp.core.FunctionSample" title="physbo.gp.core.FunctionSample">FunctionSample</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If the kernel has no rand_expans method.</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>Requires exact inference, a constant prior mean, a Gaussian
+likelihood, and prepared statistics (U, a) for X with the current
+parameters. The kernel’s rand_expans(num_basis, rng=…) must
+return (W, b, amp), with shapes (m, d), (m,), and scalar, such that
+the expected feature inner product equals get_cov with the same
+parameters. Only method availability is checked; custom kernels
+violating this condition have no moment guarantees. gp.cov.Gauss
+satisfies it. The prior sample uses random features, while the
+data correction uses the exact kernel.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="physbo.gp.core.Model.eval_marlik">
 <span class="sig-name descname"><span class="pre">eval_marlik</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">params</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">N</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/_model.html#Model.eval_marlik"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.Model.eval_marlik" title="Link to this definition"></a></dt>
 <dd><p>Evaluating marginal likelihood.</p>
@@ -238,6 +281,31 @@ The negative energy of each search candidate (value of the objective function to
 </p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="physbo.gp.core.Model.evaluate_function_sample">
+<span class="sig-name descname"><span class="pre">evaluate_function_sample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sample</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Z</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/_model.html#Model.evaluate_function_sample"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.Model.evaluate_function_sample" title="Link to this definition"></a></dt>
+<dd><p>Evaluate a fixed function sample without consuming random numbers.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sample</strong> (<a class="reference internal" href="#physbo.gp.core.FunctionSample" title="physbo.gp.core.FunctionSample"><em>FunctionSample</em></a>) – Opaque value returned by draw_function_sample.</p></li>
+<li><p><strong>X</strong> (<em>numpy.ndarray</em>) – Training inputs of shape (n, d) used to draw the sample.</p></li>
+<li><p><strong>Z</strong> (<em>numpy.ndarray</em>) – Evaluation inputs of shape (ntest, d).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Function values of shape (ntest,).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>Requires the same training inputs and model parameters used to draw
+the sample, including the kernel parameters and constant prior
+mean. Prepared statistics are not needed to evaluate.</p>
 </dd></dl>
 
 <dl class="py method">

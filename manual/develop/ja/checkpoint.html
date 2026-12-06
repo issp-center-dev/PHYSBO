@@ -203,12 +203,15 @@ barrier は不要です。</p>
 場合は <code class="docutils literal notranslate"><span class="pre">load_checkpoint</span></code> がエラーを送出します。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>BLM predictor(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>)の場合、Thompson sampling は
-事後分布からのサンプルを rank 0 で生成して全 rank に配布するため、
-探索結果は rank 数に依存しません。GP predictor
-(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>)の場合、MPI での Thompson sampling は
-rank ローカルな近似であり結果が rank 数に依存します。MPI で TS を
-使う場合は BLM predictor を推奨します。</p>
+<p>離散系 policy で BLM predictor(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>)を使う場合、
+Thompson sampling は事後分布からのサンプルを rank 0 で生成して
+全 rank に配布するため、探索結果は rank 数に依存しません。
+GP predictor(<code class="docutils literal notranslate"><span class="pre">num_rand_basis</span> <span class="pre">==</span> <span class="pre">0</span></code>)の場合、離散系 policy の
+MPI での Thompson sampling は rank ローカルな近似であり、結果が
+rank 数に依存します。離散系 policy を MPI で使い TS を選ぶ場合は
+BLM predictor を推奨します。<code class="docutils literal notranslate"><span class="pre">range</span></code> と <code class="docutils literal notranslate"><span class="pre">range_unified</span></code> では、
+どちらの predictor でも、提案ごとの事後サンプルを rank 0 で生成して
+全 rank に配布します( <a class="reference internal" href="random_numbers.html"><span class="doc">乱数と再現性</span></a> を参照)。</p>
 </div>
 </section>
 <section id="id4">

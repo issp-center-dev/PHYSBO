@@ -299,6 +299,16 @@
 <span class="sd">            shape (test.X.shape[0],), with larger values preferred. Empty test</span>
 <span class="sd">            data skips the callable. Under MPI, the callable evaluates local</span>
 <span class="sd">            points and must not perform collective communication.</span>
+<span class="sd">            Built-in TS fixes one posterior function sample per proposal</span>
+<span class="sd">            (one per virtual-observation model for later batch points).</span>
+<span class="sd">            For a GP, ``ThompsonSampling(num_basis=1000)`` controls the</span>
+<span class="sd">            number of random features used to approximate the prior sample;</span>
+<span class="sd">            the data correction uses the exact kernel. Kernels without</span>
+<span class="sd">            ``rand_expans`` raise ``ValueError``. The ``num_rand_basis``</span>
+<span class="sd">            argument selects a BLM instead. User callables are not fixed.</span>
+<span class="sd">            Samples are not saved in checkpoints. When resuming at a step</span>
+<span class="sd">            boundary, supply the same score settings and restore the state</span>
+<span class="sd">            of any explicitly supplied random number generator.</span>
 <span class="sd">            training contains unified targets of shape (N, 1).</span>
 <span class="sd">        interval: int, optional</span>
 <span class="sd">            The interval number of learning the hyper parameter.</span>
