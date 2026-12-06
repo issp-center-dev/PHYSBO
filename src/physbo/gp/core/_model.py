@@ -459,9 +459,8 @@ class Model:
         # Omitting jitter here would underestimate the posterior covariance
         # because the prepared Cholesky factor includes it.
         lik_params, _ = self.decomp_params()
-        eps = np.sqrt(self.lik.trans_params(lik_params) ** 2 + 1e-8) * rng.standard_normal(
-            X.shape[0]
-        )
+        noise_var = self.lik.trans_params(lik_params) ** 2 + inf.exact.JITTER
+        eps = np.sqrt(noise_var) * rng.standard_normal(X.shape[0])
         U, a = self.stats
         residual = basis.get_basis(X).dot(theta) + eps
         correction = a - alpha * scipy.linalg.cho_solve(
