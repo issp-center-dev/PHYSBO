@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Basic usage of PHYSBO &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>Basic usage of PHYSBO &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
@@ -15,7 +15,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="../_static/documentation_options.js?v=3eb8911e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -70,6 +70,7 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html">Gaussian process</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html">ARD (Automatic Relevance Determination) Tutorial</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_interactive_mode.html">Running PHYSBO interactively</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_once_mode.html">Restart calculations by reading existing calculation results</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_multi_probe.html">Search multiple candidates at once</a></li>
@@ -78,7 +79,15 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial_range.html">Optimization in Continuous Space</a></li>
 </ul>
 </li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
@@ -195,12 +204,12 @@ interval from <code class="docutils literal notranslate"><span class="pre">x_min
 <li><p><code class="docutils literal notranslate"><span class="pre">bayes_search</span></code>.</p></li>
 </ul>
 <p>If you specify the <code class="docutils literal notranslate"><span class="pre">simulator</span></code> and the number of search steps in these methods, the following loop will be executed for the number of search steps.</p>
-<ol class="lowerroman simple">
+<ol class="arabic simple">
 <li><p>Select the next parameter to be executed from the candidate parameters.</p></li>
 <li><p>Execute <code class="docutils literal notranslate"><span class="pre">simulator</span></code> with the selected parameters.</p></li>
 </ol>
-<p>The default number of parameter returned by i) is one, but it is possible to return multiple parameters in one step. See the section “Searching for multiple candidates at once” for details.</p>
-<p>Also, instead of running the above loop inside PHYSBO, it is possible to control i) and ii) separately from the outside. In other words, it is possible to propose the next parameter to be executed from PHYSBO, evaluate its objective function value in some way outside PHYSBO (e.g., by experiment rather than numerical calculation), propose it in some way outside PHYSBO, and register the evaluated value in PHYSBO. For more details, please refer to the “Running Interactively” section of the
+<p>The default number of parameter returned by step 1 is one, but it is possible to return multiple parameters in one step. See the section “Search multiple candidates at once” for details.</p>
+<p>Also, instead of running the above loop inside PHYSBO, it is possible to control step 1. and 2. separately from the outside. In other words, it is possible to propose the next parameter to be executed from PHYSBO, evaluate its objective function value in some way outside PHYSBO (e.g., by experiment rather than numerical calculation), propose it in some way outside PHYSBO, and register the evaluated value in PHYSBO. For more details, please refer to the “Running Interactively” section of the
 tutorial.</p>
 </section>
 <section id="Random-Search">
@@ -331,7 +340,7 @@ tutorial.</p>
 <section id="Checking-the-results">
 <h2>Checking the results<a class="headerlink" href="#Checking-the-results" title="Link to this heading"></a></h2>
 <div class="line-block">
-<div class="line">The search result <code class="docutils literal notranslate"><span class="pre">res</span></code> is returned as an object of the <code class="docutils literal notranslate"><span class="pre">history</span></code> class (<code class="docutils literal notranslate"><span class="pre">physbo.search.discrete.results.history</span></code>).</div>
+<div class="line">The search result <code class="docutils literal notranslate"><span class="pre">res</span></code> is returned as an object of the <code class="docutils literal notranslate"><span class="pre">history</span></code> class (<code class="docutils literal notranslate"><span class="pre">physbo.search.discrete.History</span></code>).</div>
 <div class="line">The following is a reference to the search results.</div>
 </div>
 <ul class="simple">
@@ -508,6 +517,7 @@ tutorial.</p>
 <section id="Parallelization">
 <h2>Parallelization<a class="headerlink" href="#Parallelization" title="Link to this heading"></a></h2>
 <p>PHYSBO can calculate acquisition functions for candidates in parallel by using MPI via <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> . To enable MPI parallelization, pass a MPI communicator such as <code class="docutils literal notranslate"><span class="pre">MPI.COMM_WORLD</span></code> to a keyword argument, <code class="docutils literal notranslate"><span class="pre">comm</span></code> of the constructor of the <code class="docutils literal notranslate"><span class="pre">policy</span></code>.</p>
+<p>An exception raised on some processes only during a search (e.g. by the simulator, which runs on the process of rank 0) is raised on every process, so that the processes stop together. For an exception that is not caught in your own code, run the script as <code class="docutils literal notranslate"><span class="pre">mpiexec</span> <span class="pre">-n</span> <span class="pre">4</span> <span class="pre">python</span> <span class="pre">-m</span> <span class="pre">mpi4py</span> <span class="pre">script.py</span></code>: <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> then aborts all processes instead of letting the others wait.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[16]:
 </pre></div>
@@ -552,7 +562,7 @@ tutorial.</p>
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -562,14 +572,14 @@ tutorial.</p>
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/en/notebook/tutorial_basic.html">en</a>
+          <a href="../../../master/en/notebook/tutorial_basic.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../../3.2.1/ja/notebook/tutorial_basic.html">ja</a>
+          <a href="../../../master/ja/notebook/tutorial_basic.html">ja</a>
         
         </dd>
       
@@ -585,15 +595,8 @@ tutorial.</p>
       
         
         <dd>
-        
-          <a href="../../../master/en/notebook/tutorial_basic.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/en/notebook/tutorial_basic.html">3.2.1</a>
+          <a href="../../../master/en/notebook/tutorial_basic.html">master</a>
         </strong>
         </dd>
       

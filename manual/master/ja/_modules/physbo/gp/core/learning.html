@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.gp.core.learning &mdash; PHYSBO 3.2.1 ドキュメント</title>
+  <title>physbo.gp.core.learning &mdash; PHYSBO 3.3.0 ドキュメント</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css?v=edec8d6d" />
@@ -13,7 +13,7 @@
   
       <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../../_static/documentation_options.js?v=720fe4f0"></script>
+      <script src="../../../../_static/documentation_options.js?v=a7a22ab0"></script>
       <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../../_static/translations.js?v=4755f45a"></script>
@@ -47,7 +47,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../../introduction.html">はじめに</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../install.html">基本的な使用方法</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebook/index.html">チュートリアル</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../test_functions.html">ベンチマーク関数</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../../api.html">API Reference</a></li>
@@ -92,6 +100,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">scipy.optimize</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">...misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated_warning</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_rng</span>
 
 
 <div class="viewcode-block" id="batch">
@@ -111,17 +120,20 @@
 <span class="sd">    basis class for batch learning</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        gp : physbo.gp.core.Model object</span>
 <span class="sd">        config: physbo.misc.SetConfig object</span>
+<span class="sd">        rng: rng object, optional</span>
+<span class="sd">            random number generator (default: global numpy.random state)</span>
 <span class="sd">        """</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">gp</span> <span class="o">=</span> <span class="n">gp</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">config</span> <span class="o">=</span> <span class="n">config</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Batch.run">
 <a class="viewcode-back" href="../../../../api/physbo.gp.core.learning.html#physbo.gp.core.learning.Batch.run">[ドキュメント]</a>
@@ -141,7 +153,7 @@
 <span class="sd">            The solution of the optimization.</span>
 <span class="sd">        """</span>
         <span class="n">batch_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">batch_size</span>
-        <span class="n">sub_X</span><span class="p">,</span> <span class="n">sub_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">sub_sampling</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">)</span>
+        <span class="n">sub_X</span><span class="p">,</span> <span class="n">sub_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">sub_sampling</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">num_init_params_search</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">is_init_params_search</span> <span class="o">=</span> <span class="kc">True</span>
@@ -225,7 +237,7 @@
         <span class="n">min_marlik</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
 
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_init_params_search</span><span class="p">):</span>
-            <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">get_cand_params</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+            <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">get_cand_params</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
             <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">one_run</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">max_iter</span><span class="p">)</span>
             <span class="n">marlik</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">eval_marlik</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
 
@@ -256,17 +268,20 @@
 <span class="sd">    base class for online learning</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        gp : physbo.gp.core.Model object</span>
 <span class="sd">        config: physbo.misc.SetConfig object</span>
+<span class="sd">        rng: rng object, optional</span>
+<span class="sd">            random number generator (default: global numpy.random state)</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">gp</span> <span class="o">=</span> <span class="n">gp</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">config</span> <span class="o">=</span> <span class="n">config</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">num_iter</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Online.run">
 <a class="viewcode-back" href="../../../../api/physbo.gp.core.learning.html#physbo.gp.core.learning.Online.run">[ドキュメント]</a>
@@ -345,12 +360,12 @@
 
         <span class="n">num_disp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">num_disp</span>
         <span class="n">eval_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">eval_size</span>
-        <span class="n">eval_X</span><span class="p">,</span> <span class="n">eval_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">sub_sampling</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">eval_size</span><span class="p">)</span>
+        <span class="n">eval_X</span><span class="p">,</span> <span class="n">eval_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">sub_sampling</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">eval_size</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
         <span class="n">timing</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">max_epoch</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">max_epoch</span> <span class="o">/</span> <span class="n">num_disp</span><span class="p">)))</span>
         <span class="n">temp</span> <span class="o">=</span> <span class="mi">0</span>
 
         <span class="k">for</span> <span class="n">num_epoch</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">max_epoch</span><span class="p">):</span>
-            <span class="n">perm</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">num_data</span><span class="p">)</span>
+            <span class="n">perm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">num_data</span><span class="p">)</span>
 
             <span class="k">if</span> <span class="n">is_disp</span> <span class="ow">and</span> <span class="n">temp</span> <span class="o">&lt;</span> <span class="n">num_disp</span> <span class="ow">and</span> <span class="n">num_epoch</span> <span class="o">==</span> <span class="n">timing</span><span class="p">[</span><span class="n">temp</span><span class="p">]:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">disp_marlik</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">eval_X</span><span class="p">,</span> <span class="n">eval_t</span><span class="p">,</span> <span class="n">num_epoch</span><span class="p">)</span>
@@ -423,12 +438,12 @@
         <span class="c1"># is_disp = self.config.learning.is_disp</span>
         <span class="n">max_epoch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">max_epoch_init_params_search</span>
         <span class="n">eval_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">eval_size</span>
-        <span class="n">eval_X</span><span class="p">,</span> <span class="n">eval_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">sub_sampling</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">eval_size</span><span class="p">)</span>
+        <span class="n">eval_X</span><span class="p">,</span> <span class="n">eval_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">sub_sampling</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">eval_size</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
         <span class="n">min_params</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">num_params</span><span class="p">)</span>
         <span class="n">min_marlik</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
 
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_init_params_search</span><span class="p">):</span>
-            <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">get_cand_params</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+            <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">get_cand_params</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
 
             <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">one_run</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">max_epoch</span><span class="p">)</span>
             <span class="n">marlik</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gp</span><span class="o">.</span><span class="n">eval_marlik</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">eval_X</span><span class="p">,</span> <span class="n">eval_t</span><span class="p">)</span>
@@ -464,15 +479,17 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">Adam</span><span class="p">(</span><span class="n">Online</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""default"""</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        gp : physbo.gp.core.Model object</span>
 <span class="sd">        config: physbo.misc.SetConfig object</span>
+<span class="sd">        rng: rng object, optional</span>
+<span class="sd">            random number generator (default: global numpy.random state)</span>
 <span class="sd">        """</span>
-        <span class="nb">super</span><span class="p">(</span><span class="n">Adam</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Adam</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">alpha</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">learning</span><span class="o">.</span><span class="n">beta</span>
@@ -545,7 +562,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -555,14 +572,14 @@
         
         <dd>
         
-          <a href="../../../../../../3.2.1/en/_modules/physbo/gp/core/learning.html">en</a>
+          <a href="../../../../../../master/en/_modules/physbo/gp/core/learning.html">en</a>
         
         </dd>
       
         
         <dd>
         <strong>
-          <a href="../../../../../../3.2.1/ja/_modules/physbo/gp/core/learning.html">ja</a>
+          <a href="../../../../../../master/ja/_modules/physbo/gp/core/learning.html">ja</a>
         </strong>
         </dd>
       
@@ -578,15 +595,8 @@
       
         
         <dd>
-        
-          <a href="../../../../../../master/ja/_modules/physbo/gp/core/learning.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../../../../3.2.1/ja/_modules/physbo/gp/core/learning.html">3.2.1</a>
+          <a href="../../../../../../master/ja/_modules/physbo/gp/core/learning.html">master</a>
         </strong>
         </dd>
       

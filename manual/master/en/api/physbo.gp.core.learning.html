@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.gp.core.learning module &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>physbo.gp.core.learning module &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=edec8d6d" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="../_static/documentation_options.js?v=3eb8911e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -49,7 +49,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Basic usage</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">API Reference</a><ul class="current">
@@ -105,7 +113,7 @@
 <span id="physbo-gp-core-learning-module"></span><h1>physbo.gp.core.learning module<a class="headerlink" href="#module-physbo.gp.core.learning" title="Link to this heading"></a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="physbo.gp.core.learning.Adam">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.learning.</span></span><span class="sig-name descname"><span class="pre">Adam</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/learning.html#Adam"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.learning.Adam" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.learning.</span></span><span class="sig-name descname"><span class="pre">Adam</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/learning.html#Adam"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.learning.Adam" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference internal" href="#physbo.gp.core.learning.Online" title="physbo.gp.core.learning.Online"><code class="xref py py-class docutils literal notranslate"><span class="pre">Online</span></code></a></p>
 <p>default</p>
 <dl class="field-list simple">
@@ -113,6 +121,7 @@
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gp</strong> (<em>physbo.gp.core.Model object</em>)</p></li>
 <li><p><strong>config</strong> (<em>physbo.misc.SetConfig object</em>)</p></li>
+<li><p><strong>rng</strong> (<em>rng object</em><em>, </em><em>optional</em>) – random number generator (default: global numpy.random state)</p></li>
 </ul>
 </dd>
 </dl>
@@ -140,7 +149,7 @@ Array of real elements of size (n,), where ‘n’ is the number of independent 
 
 <dl class="py class">
 <dt class="sig sig-object py" id="physbo.gp.core.learning.Batch">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.learning.</span></span><span class="sig-name descname"><span class="pre">Batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/learning.html#Batch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.learning.Batch" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.learning.</span></span><span class="sig-name descname"><span class="pre">Batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/learning.html#Batch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.learning.Batch" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>basis class for batch learning</p>
 <dl class="field-list simple">
@@ -148,6 +157,7 @@ Array of real elements of size (n,), where ‘n’ is the number of independent 
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gp</strong> (<em>physbo.gp.core.Model object</em>)</p></li>
 <li><p><strong>config</strong> (<em>physbo.misc.SetConfig object</em>)</p></li>
+<li><p><strong>rng</strong> (<em>rng object</em><em>, </em><em>optional</em>) – random number generator (default: global numpy.random state)</p></li>
 </ul>
 </dd>
 </dl>
@@ -216,7 +226,7 @@ Array of real elements of size (n,), where ‘n’ is the number of independent 
 
 <dl class="py class">
 <dt class="sig sig-object py" id="physbo.gp.core.learning.Online">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.learning.</span></span><span class="sig-name descname"><span class="pre">Online</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/learning.html#Online"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.learning.Online" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.gp.core.learning.</span></span><span class="sig-name descname"><span class="pre">Online</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/gp/core/learning.html#Online"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.gp.core.learning.Online" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>base class for online learning</p>
 <dl class="field-list simple">
@@ -224,6 +234,7 @@ Array of real elements of size (n,), where ‘n’ is the number of independent 
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gp</strong> (<em>physbo.gp.core.Model object</em>)</p></li>
 <li><p><strong>config</strong> (<em>physbo.misc.SetConfig object</em>)</p></li>
+<li><p><strong>rng</strong> (<em>rng object</em><em>, </em><em>optional</em>) – random number generator (default: global numpy.random state)</p></li>
 </ul>
 </dd>
 </dl>
@@ -362,7 +373,7 @@ Array of real elements of size (n,), where ‘n’ is the number of independent 
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -372,14 +383,14 @@ Array of real elements of size (n,), where ‘n’ is the number of independent 
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/en/api/physbo.gp.core.learning.html">en</a>
+          <a href="../../../master/en/api/physbo.gp.core.learning.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../../3.2.1/ja/api/physbo.gp.core.learning.html">ja</a>
+          <a href="../../../master/ja/api/physbo.gp.core.learning.html">ja</a>
         
         </dd>
       
@@ -395,15 +406,8 @@ Array of real elements of size (n,), where ‘n’ is the number of independent 
       
         
         <dd>
-        
-          <a href="../../../master/en/api/physbo.gp.core.learning.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/en/api/physbo.gp.core.learning.html">3.2.1</a>
+          <a href="../../../master/en/api/physbo.gp.core.learning.html">master</a>
         </strong>
         </dd>
       

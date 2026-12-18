@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PHYSBO の基本 &mdash; PHYSBO 3.2.1 ドキュメント</title>
+  <title>PHYSBO の基本 &mdash; PHYSBO 3.3.0 ドキュメント</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
@@ -15,7 +15,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=720fe4f0"></script>
+      <script src="../_static/documentation_options.js?v=a7a22ab0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=4755f45a"></script>
@@ -71,6 +71,7 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html">ガウス過程</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html">ARD (Automatic Relevance Determination) チュートリアル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_interactive_mode.html">インタラクティブに実行する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_once_mode.html">既存の計算結果を読み込んで実行する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_multi_probe.html">複数候補を一度に探索する</a></li>
@@ -79,7 +80,15 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial_range.html">連続空間での最適化</a></li>
 </ul>
 </li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">ベンチマーク関数</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
@@ -339,7 +348,7 @@
 <section id="結果の確認">
 <h2>結果の確認<a class="headerlink" href="#結果の確認" title="Link to this heading"></a></h2>
 <div class="line-block">
-<div class="line">探索結果 res は history クラスのオブジェクト (<code class="docutils literal notranslate"><span class="pre">physbo.search.discrete.results.history</span></code>) として返されます。</div>
+<div class="line">探索結果 res は history クラスのオブジェクト (<code class="docutils literal notranslate"><span class="pre">physbo.search.discrete.History</span></code>) として返されます。</div>
 <div class="line">以下より探索結果を参照します。</div>
 </div>
 <ul class="simple">
@@ -517,6 +526,7 @@
 <h2>並列化<a class="headerlink" href="#並列化" title="Link to this heading"></a></h2>
 <p>PHYSBO は全候補点に対する獲得関数の計算をMPI を用いて並列化出来ます。 MPI 並列には <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> を用います。</p>
 <p>並列化を有効化するには、 <code class="docutils literal notranslate"><span class="pre">policy</span></code> のコンストラクタのキーワード引数 <code class="docutils literal notranslate"><span class="pre">comm</span></code> に MPI コミュニケータ、たとえば <code class="docutils literal notranslate"><span class="pre">MPI.COMM_WORLD</span></code> を渡してください。</p>
+<p>探索中に一部のプロセスだけで起きた例外 (たとえばランク 0 のプロセスで実行されるシミュレータが送出した例外) は、すべてのプロセスで送出され、プロセスはそろって停止します。利用者自身のコードで捕捉されない例外に備えるには、スクリプトを <code class="docutils literal notranslate"><span class="pre">mpiexec</span> <span class="pre">-n</span> <span class="pre">4</span> <span class="pre">python</span> <span class="pre">-m</span> <span class="pre">mpi4py</span> <span class="pre">script.py</span></code> のように実行してください。このとき <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> は、ほかのプロセスを待たせたままにせず、すべてのプロセスを終了させます。</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[16]:
 </pre></div>
@@ -561,7 +571,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -571,14 +581,14 @@
         
         <dd>
         
-          <a href="../../../3.2.1/en/notebook/tutorial_basic.html">en</a>
+          <a href="../../../master/en/notebook/tutorial_basic.html">en</a>
         
         </dd>
       
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/ja/notebook/tutorial_basic.html">ja</a>
+          <a href="../../../master/ja/notebook/tutorial_basic.html">ja</a>
         </strong>
         </dd>
       
@@ -594,15 +604,8 @@
       
         
         <dd>
-        
-          <a href="../../../master/ja/notebook/tutorial_basic.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/ja/notebook/tutorial_basic.html">3.2.1</a>
+          <a href="../../../master/ja/notebook/tutorial_basic.html">master</a>
         </strong>
         </dd>
       

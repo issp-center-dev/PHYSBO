@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>チュートリアル &mdash; PHYSBO 3.2.1 ドキュメント</title>
+  <title>チュートリアル &mdash; PHYSBO 3.3.0 ドキュメント</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=edec8d6d" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=720fe4f0"></script>
+      <script src="../_static/documentation_options.js?v=a7a22ab0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=4755f45a"></script>
@@ -52,6 +52,7 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">チュートリアル</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_basic.html">PHYSBO の基本</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html">ガウス過程</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html">ARD (Automatic Relevance Determination) チュートリアル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_interactive_mode.html">インタラクティブに実行する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_once_mode.html">既存の計算結果を読み込んで実行する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_multi_probe.html">複数候補を一度に探索する</a></li>
@@ -60,7 +61,15 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial_range.html">連続空間での最適化</a></li>
 </ul>
 </li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">ベンチマーク関数</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
@@ -115,7 +124,19 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html#学習データの定義">学習データの定義</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html#ガウス過程の学習と予測">ガウス過程の学習と予測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html#訓練済みモデルによる予測">訓練済みモデルによる予測</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html#ランダム特徴量写像によるベイズ線形回帰">ランダム特徴量写像によるベイズ線形回帰</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html#注意事項">注意事項</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tutorial_ard.html">ARD (Automatic Relevance Determination) チュートリアル</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#パッケージのインポート">パッケージのインポート</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#このチュートリアルの問題設定">このチュートリアルの問題設定</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#共通パラメータの設定">共通パラメータの設定</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#ard=True-の場合">ard=True の場合</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#ard=False-の場合">ard=False の場合</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#最良値の比較">最良値の比較</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#長さスケールの比較">長さスケールの比較</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html#Permutation-importance-の比較">Permutation importance の比較</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="tutorial_interactive_mode.html">インタラクティブに実行する</a><ul>
@@ -157,6 +178,7 @@
 <li class="toctree-l1"><a class="reference internal" href="tutorial_range.html">連続空間での最適化</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_range.html#基本的な使い方">基本的な使い方</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_range.html#獲得関数の最適化アルゴリズム">獲得関数の最適化アルゴリズム</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_range.html#制約条件">制約条件</a></li>
 </ul>
 </li>
 </ul>
@@ -195,7 +217,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -205,14 +227,14 @@
         
         <dd>
         
-          <a href="../../../3.2.1/en/notebook/index.html">en</a>
+          <a href="../../../master/en/notebook/index.html">en</a>
         
         </dd>
       
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/ja/notebook/index.html">ja</a>
+          <a href="../../../master/ja/notebook/index.html">ja</a>
         </strong>
         </dd>
       
@@ -228,15 +250,8 @@
       
         
         <dd>
-        
-          <a href="../../../master/ja/notebook/index.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/ja/notebook/index.html">3.2.1</a>
+          <a href="../../../master/ja/notebook/index.html">master</a>
         </strong>
         </dd>
       

@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.gp.inf.exact &mdash; PHYSBO 3.2.1 ドキュメント</title>
+  <title>physbo.gp.inf.exact &mdash; PHYSBO 3.3.0 ドキュメント</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css?v=edec8d6d" />
@@ -13,7 +13,7 @@
   
       <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../../_static/documentation_options.js?v=720fe4f0"></script>
+      <script src="../../../../_static/documentation_options.js?v=a7a22ab0"></script>
       <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../../_static/translations.js?v=4755f45a"></script>
@@ -47,7 +47,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../../introduction.html">はじめに</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../install.html">基本的な使用方法</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../notebook/index.html">チュートリアル</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../test_functions.html">ベンチマーク関数</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../../api.html">API Reference</a></li>
@@ -89,7 +97,15 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">scipy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">scipy.linalg</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...</span><span class="w"> </span><span class="kn">import</span> <span class="n">misc</span>
+
+<span class="c1"># Added to the diagonal of the covariance of the training data before its</span>
+<span class="c1"># Cholesky factorization. Not a literal at each use: the function sample of</span>
+<span class="c1"># the model adds noise of the same variance, and a value that differs from</span>
+<span class="c1"># the one in the prepared factor gives a sample of the wrong variance</span>
+<span class="c1"># without any error.</span>
+<span class="n">JITTER</span> <span class="o">=</span> <span class="mf">1e-8</span>
 
 
 <div class="viewcode-block" id="eval_marlik">
@@ -122,7 +138,7 @@
     <span class="n">G</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">prior_params</span><span class="p">)</span>
     <span class="n">B</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">lik</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">ndata</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">lik_params</span><span class="p">)</span>
 
-    <span class="n">A</span> <span class="o">=</span> <span class="n">G</span> <span class="o">+</span> <span class="n">B</span> <span class="o">+</span> <span class="mf">1e-8</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">identity</span><span class="p">(</span><span class="n">ndata</span><span class="p">)</span>
+    <span class="n">A</span> <span class="o">=</span> <span class="n">G</span> <span class="o">+</span> <span class="n">B</span> <span class="o">+</span> <span class="n">JITTER</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">identity</span><span class="p">(</span><span class="n">ndata</span><span class="p">)</span>
     <span class="n">res</span> <span class="o">=</span> <span class="n">t</span> <span class="o">-</span> <span class="n">fmu</span>
     <span class="n">U</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cholesky</span><span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">alpha</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve_triangular</span><span class="p">(</span>
@@ -167,11 +183,17 @@
     <span class="n">G</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">prior_params</span><span class="p">)</span>
     <span class="n">B</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">lik</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">ndata</span><span class="p">,</span> <span class="n">lik_params</span><span class="p">)</span>
 
-    <span class="n">A</span> <span class="o">=</span> <span class="n">G</span> <span class="o">+</span> <span class="n">B</span> <span class="o">+</span> <span class="mf">1e-8</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">identity</span><span class="p">(</span><span class="n">ndata</span><span class="p">)</span>
+    <span class="n">A</span> <span class="o">=</span> <span class="n">G</span> <span class="o">+</span> <span class="n">B</span> <span class="o">+</span> <span class="n">JITTER</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">identity</span><span class="p">(</span><span class="n">ndata</span><span class="p">)</span>
     <span class="n">U</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cholesky</span><span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">res</span> <span class="o">=</span> <span class="n">t</span> <span class="o">-</span> <span class="n">fmu</span>
     <span class="n">alpha</span> <span class="o">=</span> <span class="n">misc</span><span class="o">.</span><span class="n">gauss_elim</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">res</span><span class="p">)</span>
-    <span class="n">invA</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="c1"># Invert A from its Cholesky factor U (A = U^T U, upper) with dpotri</span>
+    <span class="c1"># (~2n^3/3 flops) instead of an LU-based inverse with scipy.linalg.inv;</span>
+    <span class="c1"># dpotri fills the upper triangle only.</span>
+    <span class="n">invA</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">lapack</span><span class="o">.</span><span class="n">dpotri</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">info</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">LinAlgError</span><span class="p">(</span><span class="s2">"dpotri failed with info = </span><span class="si">%d</span><span class="s2">"</span> <span class="o">%</span> <span class="n">info</span><span class="p">)</span>
+    <span class="n">invA</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">triu</span><span class="p">(</span><span class="n">invA</span><span class="p">)</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">triu</span><span class="p">(</span><span class="n">invA</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
 
     <span class="n">grad_marlik</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">gp</span><span class="o">.</span><span class="n">num_params</span><span class="p">)</span>
 
@@ -236,7 +258,7 @@
     <span class="n">G</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">prior_params</span><span class="p">)</span>
     <span class="n">fmu</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_mean</span><span class="p">(</span><span class="n">ndata</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">prior_params</span><span class="p">)</span>
     <span class="n">B</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">lik</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">ndata</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">lik_params</span><span class="p">)</span>
-    <span class="n">A</span> <span class="o">=</span> <span class="n">G</span> <span class="o">+</span> <span class="n">B</span> <span class="o">+</span> <span class="mf">1e-8</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">identity</span><span class="p">(</span><span class="n">ndata</span><span class="p">)</span>
+    <span class="n">A</span> <span class="o">=</span> <span class="n">G</span> <span class="o">+</span> <span class="n">B</span> <span class="o">+</span> <span class="n">JITTER</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">identity</span><span class="p">(</span><span class="n">ndata</span><span class="p">)</span>
     <span class="n">U</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cholesky</span><span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">residual</span> <span class="o">=</span> <span class="n">t</span> <span class="o">-</span> <span class="n">fmu</span>
     <span class="n">alpha</span> <span class="o">=</span> <span class="n">misc</span><span class="o">.</span><span class="n">gauss_elim</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">residual</span><span class="p">)</span>
@@ -313,7 +335,7 @@
     <span class="n">G</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="n">Z</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">prior_params</span><span class="p">)</span>
 
     <span class="n">invUG</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve_triangular</span><span class="p">(</span>
-        <span class="n">U</span><span class="o">.</span><span class="n">transpose</span><span class="p">(),</span> <span class="n">G</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">overwrite_b</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span>
+        <span class="n">U</span><span class="o">.</span><span class="n">transpose</span><span class="p">(),</span> <span class="n">G</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">overwrite_b</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span>
     <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">diag</span><span class="p">:</span>
@@ -321,8 +343,14 @@
         <span class="n">diag_invUG2</span> <span class="o">=</span> <span class="n">misc</span><span class="o">.</span><span class="n">diagAB</span><span class="p">(</span><span class="n">invUG</span><span class="o">.</span><span class="n">transpose</span><span class="p">(),</span> <span class="n">invUG</span><span class="p">)</span>
         <span class="n">post_cov</span> <span class="o">=</span> <span class="n">diagK</span> <span class="o">-</span> <span class="n">diag_invUG2</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">K</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">Z</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">prior_params</span><span class="p">)</span>
-        <span class="n">post_cov</span> <span class="o">=</span> <span class="n">K</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">invUG</span><span class="o">.</span><span class="n">transpose</span><span class="p">(),</span> <span class="n">invUG</span><span class="p">)</span>
+        <span class="n">post_cov</span> <span class="o">=</span> <span class="n">gp</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">get_cov</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">Z</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">prior_params</span><span class="p">)</span>
+        <span class="c1"># post_cov -= invUG^T @ invUG, computed row-block wise in place</span>
+        <span class="c1"># to avoid allocating another (ntest x ntest) matrix</span>
+        <span class="n">ntest</span> <span class="o">=</span> <span class="n">post_cov</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">block_size</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">21</span><span class="p">)</span> <span class="o">//</span> <span class="nb">max</span><span class="p">(</span><span class="n">ntest</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">i0</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">ntest</span><span class="p">,</span> <span class="n">block_size</span><span class="p">):</span>
+            <span class="n">i1</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">i0</span> <span class="o">+</span> <span class="n">block_size</span><span class="p">,</span> <span class="n">ntest</span><span class="p">)</span>
+            <span class="n">post_cov</span><span class="p">[</span><span class="n">i0</span><span class="p">:</span><span class="n">i1</span><span class="p">]</span> <span class="o">-=</span> <span class="n">invUG</span><span class="p">[:,</span> <span class="n">i0</span><span class="p">:</span><span class="n">i1</span><span class="p">]</span><span class="o">.</span><span class="n">transpose</span><span class="p">()</span> <span class="o">@</span> <span class="n">invUG</span>
 
     <span class="k">return</span> <span class="n">post_cov</span></div>
 
@@ -356,7 +384,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -366,14 +394,14 @@
         
         <dd>
         
-          <a href="../../../../../../3.2.1/en/_modules/physbo/gp/inf/exact.html">en</a>
+          <a href="../../../../../../master/en/_modules/physbo/gp/inf/exact.html">en</a>
         
         </dd>
       
         
         <dd>
         <strong>
-          <a href="../../../../../../3.2.1/ja/_modules/physbo/gp/inf/exact.html">ja</a>
+          <a href="../../../../../../master/ja/_modules/physbo/gp/inf/exact.html">ja</a>
         </strong>
         </dd>
       
@@ -389,15 +417,8 @@
       
         
         <dd>
-        
-          <a href="../../../../../../master/ja/_modules/physbo/gp/inf/exact.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../../../../3.2.1/ja/_modules/physbo/gp/inf/exact.html">3.2.1</a>
+          <a href="../../../../../../master/ja/_modules/physbo/gp/inf/exact.html">master</a>
         </strong>
         </dd>
       

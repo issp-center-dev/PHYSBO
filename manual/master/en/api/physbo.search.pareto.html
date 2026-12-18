@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.search.pareto module &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>physbo.search.pareto module &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=edec8d6d" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="../_static/documentation_options.js?v=3eb8911e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -49,7 +49,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Basic usage</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">API Reference</a><ul class="current">
@@ -108,8 +116,33 @@
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.search.pareto.Pareto.divide_non_dominated_region">
-<span class="sig-name descname"><span class="pre">divide_non_dominated_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">force_binary_search</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/pareto.html#Pareto.divide_non_dominated_region"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.pareto.Pareto.divide_non_dominated_region" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">divide_non_dominated_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">force_binary_search</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/pareto.html#Pareto.divide_non_dominated_region"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.pareto.Pareto.divide_non_dominated_region" title="Link to this definition"></a></dt>
+<dd><p>Partition the region not dominated by the front into disjoint
+hyper-rectangles, stored in <code class="docutils literal notranslate"><span class="pre">self.cells</span></code> as index bounds into
+<code class="docutils literal notranslate"><span class="pre">[reference_min;</span> <span class="pre">front;</span> <span class="pre">reference_max]</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>force_binary_search</strong> (<em>bool</em>) – Same as <code class="docutils literal notranslate"><span class="pre">method=&quot;binary_search&quot;</span></code>.</p></li>
+<li><p><strong>debug</strong> (<em>bool</em>) – Print timings of the binary search.</p></li>
+<li><p><strong>method</strong> (<em>str</em>) – <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> (default): vertical strips for 2 objectives, <code class="docutils literal notranslate"><span class="pre">&quot;box&quot;</span></code>
+otherwise.
+<code class="docutils literal notranslate"><span class="pre">&quot;box&quot;</span></code>: the box decomposition of Lacour, Klamroth and Fonseca
+(2017), built from local upper bounds as in BoTorch’s
+<code class="docutils literal notranslate"><span class="pre">FastNondominatedPartitioning</span></code>.  Far fewer cells than the binary
+search for 3 or more objectives (4 objectives, 150 front points:
+about 1,600 instead of 2.7 million).  For 6 or more objectives
+the region is cut into slabs along the last objective, and each
+slab is decomposed in this way.
+<code class="docutils literal notranslate"><span class="pre">&quot;binary_search&quot;</span></code>: recursive bisection of the bounding box.</p></li>
+<li><p><strong>region</strong> (<em>All methods cover the same</em>)</p></li>
+<li><p><strong>EHVI</strong> (<em>so</em>)</p></li>
+<li><p><strong>and</strong> (<em>HVPI</em>)</p></li>
+<li><p><strong>rounding.</strong> (<em>volume_in_dominance agree up to</em>)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.search.pareto.Pareto.export_front">
@@ -117,14 +150,61 @@
 <dd></dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="physbo.search.pareto.Pareto.prepare_reference_points">
+<span class="sig-name descname"><span class="pre">prepare_reference_points</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">upper</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/pareto.html#Pareto.prepare_reference_points"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.pareto.Pareto.prepare_reference_points" title="Link to this definition"></a></dt>
+<dd><p>Make the reference points valid for the current front.</p>
+<p>EHVI needs the front between reference_min and reference_max, and
+HVPI needs it above reference_min.  A reference point that is not
+set is estimated from the front.  An estimated reference point that
+the front has grown beyond is estimated again; a reference point set
+by the user is kept, with a warning.  The warning is always issued
+from this module, whichever function calls this method, so that
+warning filters treat all calls alike (and all processes of a
+parallel run alike).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>upper</strong> (<em>bool</em>) – Whether reference_max is needed as well.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="physbo.search.pareto.Pareto.rebuild_front">
+<span class="sig-name descname"><span class="pre">rebuild_front</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terminal_num_run</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/pareto.html#Pareto.rebuild_front"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.pareto.Pareto.rebuild_front" title="Link to this definition"></a></dt>
+<dd><p>Recompute the non-dominated set of points from the observations.</p>
+<p>The front is updated in the same order as the observations were
+written. The reference points are kept unless they are not finite.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>t</strong> (<em>numpy.ndarray</em>) – N x num_objectives dimensional array. All the observations.</p></li>
+<li><p><strong>terminal_num_run</strong> (<em>numpy.ndarray</em>) – The number of the observations at the end of each run.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="physbo.search.pareto.Pareto.set_reference_max">
 <span class="sig-name descname"><span class="pre">set_reference_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference_max</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/pareto.html#Pareto.set_reference_max"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.pareto.Pareto.set_reference_max" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Set the upper reference point.</p>
+<p>Without an argument, it is estimated from the current front as
+front_max + 100 w, with w as for set_reference_min;
+prepare_reference_points estimates it again when the front no longer
+lies below it.  A given reference point is kept as it is.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.search.pareto.Pareto.set_reference_min">
 <span class="sig-name descname"><span class="pre">set_reference_min</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference_min</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/pareto.html#Pareto.set_reference_min"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.pareto.Pareto.set_reference_min" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Set the lower reference point.</p>
+<p>Without an argument, it is estimated from the current front as
+front_min - 2 w / n, with w the width of the front in each objective
+(an objective in which the front has no extent takes the largest
+width of the others, or 1) and n the number of points of the front;
+prepare_reference_points estimates it again when the front no longer
+lies above it.  A given reference point is kept as it is.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.search.pareto.Pareto.update_front">
@@ -204,7 +284,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -214,14 +294,14 @@
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/en/api/physbo.search.pareto.html">en</a>
+          <a href="../../../master/en/api/physbo.search.pareto.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../../3.2.1/ja/api/physbo.search.pareto.html">ja</a>
+          <a href="../../../master/ja/api/physbo.search.pareto.html">ja</a>
         
         </dd>
       
@@ -237,15 +317,8 @@
       
         
         <dd>
-        
-          <a href="../../../master/en/api/physbo.search.pareto.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/en/api/physbo.search.pareto.html">3.2.1</a>
+          <a href="../../../master/en/api/physbo.search.pareto.html">master</a>
         </strong>
         </dd>
       

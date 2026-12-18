@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.gp._predictor &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>physbo.gp._predictor &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=edec8d6d" />
@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="../../../_static/documentation_options.js?v=3eb8911e"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -46,7 +46,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../introduction.html">Introduction</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../install.html">Basic usage</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
@@ -88,6 +96,8 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">physbo.predictor</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_num_basis</span>
+
 
 <div class="viewcode-block" id="Predictor">
 <a class="viewcode-back" href="../../../api/physbo.gp.html#physbo.gp.Predictor">[docs]</a>
@@ -111,7 +121,7 @@
 
 <div class="viewcode-block" id="Predictor.fit">
 <a class="viewcode-back" href="../../../api/physbo.gp.html#physbo.gp.Predictor.fit">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">num_basis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">num_basis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Fitting model to training dataset</span>
 
@@ -126,12 +136,14 @@
 <span class="sd">            MPI communicator</span>
 <span class="sd">        objective_index: int</span>
 <span class="sd">            Index of objective column to use when training.t is 2D (default: 0)</span>
+<span class="sd">        rng: rng object, optional</span>
+<span class="sd">            random number generator (default: global numpy.random state)</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">cov</span><span class="o">.</span><span class="n">num_dim</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">cov</span><span class="o">.</span><span class="n">num_dim</span> <span class="o">=</span> <span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="c1"># Extract 1D t for model fitting: if 2D, take specified column; if 1D, use as is</span>
         <span class="n">t_fit</span> <span class="o">=</span> <span class="n">training</span><span class="o">.</span><span class="n">t</span><span class="p">[:,</span> <span class="n">objective_index</span><span class="p">]</span> <span class="k">if</span> <span class="n">training</span><span class="o">.</span><span class="n">t</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">training</span><span class="o">.</span><span class="n">t</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">t_fit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="n">comm</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">t_fit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="n">comm</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">delete_stats</span><span class="p">()</span></div>
 
 
@@ -256,7 +268,7 @@
 
 <div class="viewcode-block" id="Predictor.get_post_samples">
 <a class="viewcode-back" href="../../../api/physbo.gp.html#physbo.gp.Predictor.get_post_samples">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_post_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_post_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Drawing samples of mean values of model</span>
 
@@ -277,12 +289,96 @@
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">stats</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="n">objective_index</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">post_sampling</span><span class="p">(</span><span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">post_sampling</span><span class="p">(</span><span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Predictor.draw_function_sample">
+<a class="viewcode-back" href="../../../api/physbo.gp.html#physbo.gp.Predictor.draw_function_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">draw_function_sample</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">num_basis</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Draw one function sample, preparing missing statistics as needed.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        training: physbo.Variable</span>
+<span class="sd">            Training inputs X of shape (n, d) and targets t of shape (n,)</span>
+<span class="sd">            or (n, nobjectives).</span>
+<span class="sd">        num_basis: int</span>
+<span class="sd">            Number of random Fourier features, m.</span>
+<span class="sd">        alpha: float, optional</span>
+<span class="sd">            Scale of deviations from the posterior mean (default: 1.0).</span>
+<span class="sd">        objective_index: int, optional</span>
+<span class="sd">            Target column used when preparing 2D targets (default: 0).</span>
+<span class="sd">        rng: rng object, optional</span>
+<span class="sd">            Random generator (default: global numpy.random state).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        physbo.gp.core.FunctionSample</span>
+<span class="sd">            Opaque, pickleable function sample.</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        The sample is the sum of a prior sample of random features and a</span>
+<span class="sd">        correction by the data with the exact kernel (J. T. Wilson,</span>
+<span class="sd">        V. Borovitskiy, A. Terenin, P. Mostowsky and M. P. Deisenroth,</span>
+<span class="sd">        "Efficiently sampling functions from Gaussian process posteriors",</span>
+<span class="sd">        Proceedings of the 37th International Conference on Machine</span>
+<span class="sd">        Learning, PMLR 119:10292-10302, 2020).</span>
+
+<span class="sd">        Requires exact inference, a Gaussian likelihood, and a constant</span>
+<span class="sd">        prior mean. Existing statistics must match training and the current</span>
+<span class="sd">        parameters. The kernel must provide rand_expans(num_basis, rng=...)</span>
+<span class="sd">        returning (W, b, amp) of shapes (m, d), (m,), and scalar, whose</span>
+<span class="sd">        expected feature inner product equals get_cov for the same</span>
+<span class="sd">        parameters. gp.cov.Gauss satisfies this condition. Only method</span>
+<span class="sd">        availability is checked; other custom kernels have no moment</span>
+<span class="sd">        guarantees unless they satisfy this contract.</span>
+<span class="sd">        """</span>
+        <span class="n">validate_num_basis</span><span class="p">(</span><span class="n">num_basis</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">cov</span><span class="o">.</span><span class="n">num_dim</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">prior</span><span class="o">.</span><span class="n">cov</span><span class="o">.</span><span class="n">num_dim</span> <span class="o">=</span> <span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">stats</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">stats</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">stats</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+        <span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="n">objective_index</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">draw_function_sample</span><span class="p">(</span>
+            <span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">num_basis</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Predictor.evaluate_function_sample">
+<a class="viewcode-back" href="../../../api/physbo.gp.html#physbo.gp.Predictor.evaluate_function_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_function_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Evaluate a fixed function sample without consuming random numbers.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sample: physbo.gp.core.FunctionSample</span>
+<span class="sd">            Opaque value returned by draw_function_sample.</span>
+<span class="sd">        training: physbo.Variable</span>
+<span class="sd">            Training inputs X of shape (n, d) used to draw the sample.</span>
+<span class="sd">        test: physbo.Variable</span>
+<span class="sd">            Evaluation inputs X of shape (ntest, d).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            Function values of shape (ntest,).</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        Requires the same model parameters and training inputs as at draw</span>
+<span class="sd">        time, including the kernel parameters and constant prior mean.</span>
+<span class="sd">        Prepared statistics are not needed to evaluate.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">evaluate_function_sample</span><span class="p">(</span><span class="n">sample</span><span class="p">,</span> <span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Predictor.get_predict_samples">
 <a class="viewcode-back" href="../../../api/physbo.gp.html#physbo.gp.Predictor.get_predict_samples">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_predict_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_predict_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Drawing samples of values of model</span>
 
@@ -305,7 +401,7 @@
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">stats</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="n">objective_index</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">predict_sampling</span><span class="p">(</span><span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="n">N</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">predict_sampling</span><span class="p">(</span><span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="n">N</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span></div>
 </div>
 
 </pre></div>
@@ -338,7 +434,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -348,14 +444,14 @@
         
         <dd>
         <strong>
-          <a href="../../../../../3.2.1/en/_modules/physbo/gp/_predictor.html">en</a>
+          <a href="../../../../../master/en/_modules/physbo/gp/_predictor.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../../../../3.2.1/ja/_modules/physbo/gp/_predictor.html">ja</a>
+          <a href="../../../../../master/ja/_modules/physbo/gp/_predictor.html">ja</a>
         
         </dd>
       
@@ -371,15 +467,8 @@
       
         
         <dd>
-        
-          <a href="../../../../../master/en/_modules/physbo/gp/_predictor.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../../../3.2.1/en/_modules/physbo/gp/_predictor.html">3.2.1</a>
+          <a href="../../../../../master/en/_modules/physbo/gp/_predictor.html">master</a>
         </strong>
         </dd>
       

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.search.utility module &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>physbo.search.utility module &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=edec8d6d" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="../_static/documentation_options.js?v=3eb8911e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -49,7 +49,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Basic usage</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">API Reference</a><ul class="current">
@@ -102,6 +110,16 @@
              
   <section id="module-physbo.search.utility">
 <span id="physbo-search-utility-module"></span><h1>physbo.search.utility module<a class="headerlink" href="#module-physbo.search.utility" title="Link to this heading"></a></h1>
+<p>Utility helpers for the search module.</p>
+<p>This module collects helpers used across the search policies:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#physbo.search.utility.Simulator" title="physbo.search.utility.Simulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Simulator</span></code></a> wraps a test function so it can be called by action index.</p></li>
+<li><p><a class="reference internal" href="#physbo.search.utility.make_grid" title="physbo.search.utility.make_grid"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_grid()</span></code></a> builds a grid of candidate points for a discrete search.</p></li>
+<li><p><a class="reference internal" href="#physbo.search.utility.plot_pareto_front" title="physbo.search.utility.plot_pareto_front"><code class="xref py py-func docutils literal notranslate"><span class="pre">plot_pareto_front()</span></code></a> and <a class="reference internal" href="#physbo.search.utility.plot_pareto_front_all" title="physbo.search.utility.plot_pareto_front_all"><code class="xref py py-func docutils literal notranslate"><span class="pre">plot_pareto_front_all()</span></code></a> visualize the
+Pareto front stored in a multi-objective history.</p></li>
+<li><p>the remaining <code class="docutils literal notranslate"><span class="pre">show_*</span></code> / <code class="docutils literal notranslate"><span class="pre">is_learning</span></code> helpers format progress messages
+and drive the search loop.</p></li>
+</ul>
 <dl class="py class">
 <dt class="sig sig-object py" id="physbo.search.utility.Simulator">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">Simulator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">test_X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">test_function</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">negate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#Simulator"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.Simulator" title="Link to this definition"></a></dt>
@@ -119,14 +137,91 @@
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.utility.finite_mask">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">finite_mask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#finite_mask"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.finite_mask" title="Link to this definition"></a></dt>
+<dd><p>Return the mask of valid (finite) observations.</p>
+<p>An observation is valid when all of its objective values are finite;
+a NaN or an infinite value marks a failed evaluation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>t</strong> (<em>numpy.ndarray</em>) – N dimensional array (single objective) or N x k dimensional array
+(k objectives) of objective values.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>mask</strong> – True for valid observations, False for failed ones.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray of bool, shape (N,)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.utility.is_feasible">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">is_feasible</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">constraint</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">X</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#is_feasible"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.is_feasible" title="Link to this definition"></a></dt>
+<dd><p>Evaluate a constraint on a set of points.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>constraint</strong> (<em>callable</em><em> or </em><em>None</em>) – Function from an array of shape (N, d) to a boolean array of N elements
+(True for feasible points). If None, every point is feasible.</p></li>
+<li><p><strong>X</strong> (<em>np.ndarray</em>) – Points to be judged, of shape (N, d).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Boolean array of shape (N,).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If <code class="docutils literal notranslate"><span class="pre">constraint</span></code> does not return one boolean per point.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="physbo.search.utility.is_learning">
 <span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">is_learning</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#is_learning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.is_learning" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Decide whether to (re)learn the hyperparameters at search step <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>n</strong> (<em>int</em>) – Zero-based index of the current search step.</p></li>
+<li><p><strong>interval</strong> (<em>int</em>) – <p>Hyperparameter learning interval.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">interval</span> <span class="pre">==</span> <span class="pre">0</span></code>: learn only at the first step (<code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">==</span> <span class="pre">0</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">interval</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>: learn every <code class="docutils literal notranslate"><span class="pre">interval</span></code> steps.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">interval</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>: never learn.</p></li>
+</ul>
+</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if hyperparameters should be learned at this step.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="physbo.search.utility.length_vector">
 <span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">length_vector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#length_vector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.length_vector" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Return the number of elements of <code class="docutils literal notranslate"><span class="pre">t</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>t</strong> (<em>array-like</em><em> or </em><em>scalar</em>) – Input object.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">len(t)</span></code> if <code class="docutils literal notranslate"><span class="pre">t</span></code> is sized, otherwise 1 (treating <code class="docutils literal notranslate"><span class="pre">t</span></code> as a scalar).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>int</p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="physbo.search.utility.make_grid">
@@ -150,6 +245,26 @@ The output is a numpy array of shape (N, d), where N is the number of points and
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>ValueError</strong> – If min_X and max_X have different number of dimensions
     If num_X has different number of dimensions from min_X and max_X</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.utility.mask_rows">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">mask_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Z</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mask</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#mask_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.mask_rows" title="Link to this definition"></a></dt>
+<dd><p>Select the observations given by mask from a basis array Z.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>Z</strong> (<em>numpy.ndarray</em><em> or </em><em>None</em>) – (N, n) array, or (k, N, n) array (one basis per objective), or None.</p></li>
+<li><p><strong>mask</strong> (<em>numpy.ndarray</em><em> of </em><em>bool</em><em>, </em><em>shape</em><em> (</em><em>N</em><em>,</em><em>)</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Z restricted to the rows where mask is True (None if Z is None).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray or None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -222,24 +337,146 @@ If None, plot until the end.</p></li>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.utility.require_finite">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">require_finite</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_shown</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#require_finite"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.require_finite" title="Link to this definition"></a></dt>
+<dd><p>Raise an error if t contains a failed (non-finite) observation.</p>
+<p>For the policies with a continuous search space. A failed point cannot
+be removed from a continuous search space, and hence it would be
+proposed again and again if it were only excluded from the training data.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<em>numpy.ndarray</em>) – N x d dimensional array. The inputs of the observations.</p></li>
+<li><p><strong>t</strong> (<em>numpy.ndarray</em>) – N x k dimensional array. The objective values of the observations.</p></li>
+<li><p><strong>max_shown</strong> (<em>int</em>) – The maximum number of the failed observations shown in the message.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If any objective value is NaN or +-Inf.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.utility.require_training_data">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">require_training_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">training</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#require_training_data"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.require_training_data" title="Link to this definition"></a></dt>
+<dd><p>Raise an error if there is no observation to train the predictor with.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>training</strong> (<a class="reference internal" href="physbo.html#physbo.Variable" title="physbo.Variable"><em>physbo.Variable</em></a>) – The training dataset.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>RuntimeError</strong> – If the training dataset is empty.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.utility.sample_feasible">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">sample_feasible</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draw</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">N</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_trials_per_point</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10000</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#sample_feasible"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.sample_feasible" title="Link to this definition"></a></dt>
+<dd><p>Draw feasible points by rejection sampling.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>draw</strong> (<em>callable</em>) – Function from an integer n to an array of shape (n, d) of random points.
+This is the only place where random numbers are consumed.</p></li>
+<li><p><strong>N</strong> (<em>int</em>) – Number of feasible points to be drawn.</p></li>
+<li><p><strong>constraint</strong> (<em>callable</em><em> or </em><em>None</em>) – See <a class="reference internal" href="#physbo.search.utility.is_feasible" title="physbo.search.utility.is_feasible"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_feasible()</span></code></a>.</p></li>
+<li><p><strong>max_trials_per_point</strong> (<em>int</em>) – Sampling is given up after <code class="docutils literal notranslate"><span class="pre">max_trials_per_point</span> <span class="pre">*</span> <span class="pre">N</span></code> points are drawn.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Feasible points of shape (N, d), in the order they are drawn.
+None if N feasible points are not found within the limit.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray or None</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The first batch has N points, so a constraint which is always satisfied
+consumes the same random numbers as the sampling without constraints.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.utility.score_name">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">score_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">score</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#score_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.score_name" title="Link to this definition"></a></dt>
+<dd><p>Return the display name of an acquisition function.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>score</strong> (<em>str</em><em> or </em><em>callable</em>) – Acquisition function name, function or callable object.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The string itself, its name attribute, its function name, or its
+class name, in that order of preference.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="physbo.search.utility.show_interactive_mode">
 <span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">show_interactive_mode</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">simulator</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">history</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#show_interactive_mode"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.show_interactive_mode" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Print a message when an interactive search session starts.</p>
+<p>The message is shown only at the very first step (empty history) of an
+interactive run, i.e. when no simulator is provided.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>simulator</strong> (<em>callable</em><em> or </em><em>None</em>) – The simulator, or None for interactive mode.</p></li>
+<li><p><strong>history</strong> (<a class="reference internal" href="physbo.search.discrete.html#physbo.search.discrete.History" title="physbo.search.discrete.History"><em>History</em></a>) – The search history.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="physbo.search.utility.show_search_results">
 <span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">show_search_results</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">N</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#show_search_results"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.show_search_results" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Print a summary of the last <code class="docutils literal notranslate"><span class="pre">N</span></code> single-objective search steps.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>history</strong> (<a class="reference internal" href="physbo.search.discrete.html#physbo.search.discrete.History" title="physbo.search.discrete.History"><em>History</em></a>) – The search history.</p></li>
+<li><p><strong>N</strong> (<em>int</em>) – Number of most recent steps to display. Capped at the total number of
+searches performed so far.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="physbo.search.utility.show_search_results_mo">
 <span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">show_search_results_mo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">N</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">disp_pareto_set</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#show_search_results_mo"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.show_search_results_mo" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Print a summary of the last <code class="docutils literal notranslate"><span class="pre">N</span></code> multi-objective search steps.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>history</strong> (<a class="reference internal" href="physbo.search.discrete.html#physbo.search.discrete.History" title="physbo.search.discrete.History"><em>History</em></a>) – The multi-objective search history.</p></li>
+<li><p><strong>N</strong> (<em>int</em>) – Number of most recent steps to display. Capped at the total number of
+searches performed so far.</p></li>
+<li><p><strong>disp_pareto_set</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If True, also display the current Pareto set.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="physbo.search.utility.show_start_message_multi_search">
 <span class="sig-prename descclassname"><span class="pre">physbo.search.utility.</span></span><span class="sig-name descname"><span class="pre">show_start_message_multi_search</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">N</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/utility.html#show_start_message_multi_search"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physbo.search.utility.show_start_message_multi_search" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Print the header announcing a multiple-probe search step.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>N</strong> (<em>int</em>) – Zero-based index of the current search round; the printed index is
+<code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">+</span> <span class="pre">1</span></code>.</p></li>
+<li><p><strong>score</strong> (<em>str</em><em>, </em><em>optional</em>) – Name of the acquisition function. If None, <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> is shown.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 </section>
 
@@ -275,7 +512,7 @@ If None, plot until the end.</p></li>
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -285,14 +522,14 @@ If None, plot until the end.</p></li>
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/en/api/physbo.search.utility.html">en</a>
+          <a href="../../../master/en/api/physbo.search.utility.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../../3.2.1/ja/api/physbo.search.utility.html">ja</a>
+          <a href="../../../master/ja/api/physbo.search.utility.html">ja</a>
         
         </dd>
       
@@ -308,15 +545,8 @@ If None, plot until the end.</p></li>
       
         
         <dd>
-        
-          <a href="../../../master/en/api/physbo.search.utility.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/en/api/physbo.search.utility.html">3.2.1</a>
+          <a href="../../../master/en/api/physbo.search.utility.html">master</a>
         </strong>
         </dd>
       

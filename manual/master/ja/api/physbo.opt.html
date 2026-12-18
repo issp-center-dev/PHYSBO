@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.opt package &mdash; PHYSBO 3.2.1 ドキュメント</title>
+  <title>physbo.opt package &mdash; PHYSBO 3.3.0 ドキュメント</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=edec8d6d" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=720fe4f0"></script>
+      <script src="../_static/documentation_options.js?v=a7a22ab0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=4755f45a"></script>
@@ -50,7 +50,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../introduction.html">はじめに</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">基本的な使用方法</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebook/index.html">チュートリアル</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">ベンチマーク関数</a></li>
 </ul>
 <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">API Reference</a><ul class="current">
@@ -227,8 +235,8 @@
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>params</strong></p></li>
-<li><p><strong>grad</strong></p></li>
+<li><p><strong>params</strong> (<em>numpy.ndarray</em>) -- Initial input vector <code class="docutils literal notranslate"><span class="pre">x</span></code>.</p></li>
+<li><p><strong>grad</strong> (<em>callable</em>) -- Gradient function <code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">=</span> <span class="pre">f'(x)</span></code>; called as <code class="docutils literal notranslate"><span class="pre">grad(params,</span> <span class="pre">*args,</span> <span class="pre">**kwargs)</span></code>.</p></li>
 <li><p><strong>options</strong> (<em>dict</em>) -- <p>Hyperparameters for the adam method</p>
 <blockquote>
 <div><ul>
@@ -246,12 +254,27 @@
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.opt.Adam.run">
 <span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/opt/_adam.html#Adam.run"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.opt.Adam.run" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Run <code class="docutils literal notranslate"><span class="pre">max_epoch</span></code> update steps in place on <code class="docutils literal notranslate"><span class="pre">self.params</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>args</strong> -- Passed through to <code class="docutils literal notranslate"><span class="pre">self.grad</span></code> at each step.</p></li>
+<li><p><strong>kwargs</strong> -- Passed through to <code class="docutils literal notranslate"><span class="pre">self.grad</span></code> at each step.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.opt.Adam.set_params">
 <span class="sig-name descname"><span class="pre">set_params</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/opt/_adam.html#Adam.set_params"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.opt.Adam.set_params" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Set the current input vector.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>params</strong> (<em>numpy.ndarray</em>) -- New input vector <code class="docutils literal notranslate"><span class="pre">x</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="physbo.opt.Adam.update">
@@ -311,7 +334,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -321,14 +344,14 @@
         
         <dd>
         
-          <a href="../../../3.2.1/en/api/physbo.opt.html">en</a>
+          <a href="../../../master/en/api/physbo.opt.html">en</a>
         
         </dd>
       
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/ja/api/physbo.opt.html">ja</a>
+          <a href="../../../master/ja/api/physbo.opt.html">ja</a>
         </strong>
         </dd>
       
@@ -344,15 +367,8 @@
       
         
         <dd>
-        
-          <a href="../../../master/ja/api/physbo.opt.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/ja/api/physbo.opt.html">3.2.1</a>
+          <a href="../../../master/ja/api/physbo.opt.html">master</a>
         </strong>
         </dd>
       

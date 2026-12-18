@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.search.score_multi &mdash; PHYSBO 3.2.1 ドキュメント</title>
+  <title>physbo.search.score_multi &mdash; PHYSBO 3.3.0 ドキュメント</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=edec8d6d" />
@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=720fe4f0"></script>
+      <script src="../../../_static/documentation_options.js?v=a7a22ab0"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -47,7 +47,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../introduction.html">はじめに</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../install.html">基本的な使用方法</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebook/index.html">チュートリアル</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../test_functions.html">ベンチマーク関数</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
@@ -88,39 +96,90 @@
 <span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">scipy.stats</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.pareto</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pareto</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">attach_rng</span><span class="p">,</span> <span class="n">get_rng</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.score</span><span class="w"> </span><span class="kn">import</span> <span class="n">_norm_cdf</span><span class="p">,</span> <span class="n">_norm_pdf</span>
+
+<span class="c1"># target number of elements of each (block, n_cell, n_obj) temporary array in</span>
+<span class="c1"># EHVI; a block holds at least one candidate, so the temporaries never get</span>
+<span class="c1"># smaller than (1, n_cell, n_obj)</span>
+<span class="n">_EHVI_BLOCK_ELEMENTS</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">18</span>
 
 
 <div class="viewcode-block" id="score">
 <a class="viewcode-back" href="../../../api/physbo.search.score_multi.html#physbo.search.score_multi.score">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor_list</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Calculate multi-objective acquisition scores for test data.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mode : str or callable</span>
+<span class="sd">        "EHVI", "HVPI", "TS", or a callable called as</span>
+<span class="sd">        ``mode(predictor_list, training, test, pareto)``.</span>
+<span class="sd">    predictor_list : list of predictor objects</span>
+<span class="sd">        Predictor for each objective.</span>
+<span class="sd">    test : physbo.Variable</span>
+<span class="sd">        Test inputs.</span>
+<span class="sd">    training : physbo.Variable</span>
+<span class="sd">        Training dataset containing all objectives.</span>
+
+<span class="sd">    Other Parameters</span>
+<span class="sd">    ----------------</span>
+<span class="sd">    pareto : Pareto</span>
+<span class="sd">        Required for EHVI and HVPI. Passed to callable modes, as None when</span>
+<span class="sd">        omitted.</span>
+<span class="sd">    alpha : float</span>
+<span class="sd">        Posterior sampling scale for string "TS". Default is 1.0.</span>
+<span class="sd">    reduced_candidate_num : int or None</span>
+<span class="sd">        Required candidate limit for string "TS"; None uses all candidates.</span>
+<span class="sd">        Callable modes ignore this parameter and alpha.</span>
+<span class="sd">    rng : rng object</span>
+<span class="sd">        Random number generator for string "TS" (default: the global</span>
+<span class="sd">        ``numpy.random`` state); a callable mode draws from its own.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    numpy.ndarray</span>
+<span class="sd">        Acquisition scores of shape ``(test.X.shape[0],)``.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">upper</span> <span class="o">=</span> <span class="n">_reference_points_upper</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span>
+        <span class="n">pareto</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pareto"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">upper</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pareto</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pareto</span><span class="o">.</span><span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># as EHVI/HVPI do on the other processes of a parallel run, so</span>
+            <span class="c1"># that they all use the same reference points and warn (or raise)</span>
+            <span class="c1"># together</span>
+            <span class="n">pareto</span><span class="o">.</span><span class="n">prepare_reference_points</span><span class="p">(</span><span class="n">upper</span><span class="o">=</span><span class="n">upper</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"EHVI"</span><span class="p">:</span>
-        <span class="n">pareto</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"pareto"</span><span class="p">]</span>
-        <span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span> <span class="o">=</span> <span class="n">_get_fmean_fstd</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">EHVI</span><span class="p">(</span><span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span><span class="p">,</span> <span class="n">pareto</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"HVPI"</span><span class="p">:</span>
-        <span class="n">pareto</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"pareto"</span><span class="p">]</span>
-        <span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span> <span class="o">=</span> <span class="n">_get_fmean_fstd</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">HVPI</span><span class="p">(</span><span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span><span class="p">,</span> <span class="n">pareto</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"TS"</span><span class="p">:</span>
-        <span class="n">alpha</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-        <span class="n">reduced_candidate_num</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"reduced_candidate_num"</span><span class="p">]</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">TS</span><span class="p">(</span>
-            <span class="n">predictor_list</span><span class="p">,</span>
-            <span class="n">training</span><span class="p">,</span>
-            <span class="n">test</span><span class="p">,</span>
-            <span class="n">alpha</span><span class="p">,</span>
-            <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="n">reduced_candidate_num</span><span class="p">,</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"TS"</span><span class="p">:</span>
+        <span class="n">score_fn</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span>
+            <span class="n">mode</span><span class="p">,</span>
+            <span class="n">alpha</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+            <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="n">kwargs</span><span class="p">[</span><span class="s2">"reduced_candidate_num"</span><span class="p">],</span>
+            <span class="n">rng</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rng"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"mode must be EHVI, HVPI or TS."</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">f</span></div>
+        <span class="n">score_fn</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rng"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">score_fn</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pareto"</span><span class="p">))</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reference_points_upper</span><span class="p">(</span><span class="n">mode</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Whether ``mode`` needs both reference points (EHVI: True), only the</span>
+<span class="sd">    lower one (HVPI: False), or none (None), as a name or a built-in instance.</span>
+
+<span class="sd">    A user callable gets None even if its name is "EHVI"; it prepares the</span>
+<span class="sd">    reference points itself if it needs them.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"EHVI"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"HVPI"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">ExpectedHypervolumeImprovement</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">HypervolumeProbabilityOfImprovement</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="kc">None</span>
 
 
 <div class="viewcode-block" id="HVPI">
@@ -134,16 +193,21 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    fmean: numpy.ndarray</span>
-<span class="sd">        mean of the predictive distribution</span>
+<span class="sd">        mean of the predictive distribution, shape (N, n_obj); the first</span>
+<span class="sd">        axis must be the N candidates, the rest is reshaped to (N, n_obj)</span>
 <span class="sd">    fstd: numpy.ndarray</span>
-<span class="sd">        standard deviation of the predictive distribution</span>
+<span class="sd">        standard deviation of the predictive distribution, any shape with</span>
+<span class="sd">        N * n_obj elements (reshaped to (N, n_obj))</span>
 <span class="sd">    pareto: Pareto object</span>
-<span class="sd">        Pareto object</span>
+<span class="sd">        Pareto object.  The non-dominated region is divided into cells and</span>
+<span class="sd">        reference_min is set by default if not done yet.</span>
+
+<span class="sd">    The result holds only while the front lies above reference_min.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    score: numpy.ndarray</span>
-<span class="sd">        score of the candidate</span>
+<span class="sd">        score of the candidates, shape (N,)</span>
 <span class="sd">    """</span>
 
     <span class="k">if</span> <span class="n">pareto</span><span class="o">.</span><span class="n">cells</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -152,8 +216,7 @@
     <span class="n">N</span> <span class="o">=</span> <span class="n">fmean</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">n_obj</span> <span class="o">=</span> <span class="n">pareto</span><span class="o">.</span><span class="n">num_objectives</span>
 
-    <span class="k">if</span> <span class="n">pareto</span><span class="o">.</span><span class="n">reference_min</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">pareto</span><span class="o">.</span><span class="n">set_reference_min</span><span class="p">()</span>
+    <span class="n">pareto</span><span class="o">.</span><span class="n">prepare_reference_points</span><span class="p">(</span><span class="n">upper</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">reference_min</span> <span class="o">=</span> <span class="n">pareto</span><span class="o">.</span><span class="n">reference_min</span>
 
     <span class="c1"># Pareto front with reference points</span>
@@ -176,8 +239,8 @@
     <span class="n">fstd</span> <span class="o">=</span> <span class="n">fstd</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">))</span>
 
     <span class="c1"># calculate cdf</span>
-    <span class="n">Phi_l</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">((</span><span class="n">l</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
-    <span class="n">Phi_u</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">((</span><span class="n">u</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
+    <span class="n">Phi_l</span> <span class="o">=</span> <span class="n">_norm_cdf</span><span class="p">((</span><span class="n">l</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
+    <span class="n">Phi_u</span> <span class="o">=</span> <span class="n">_norm_cdf</span><span class="p">((</span><span class="n">u</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
 
     <span class="c1">#  calculate PoI</span>
     <span class="n">poi</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">Phi_u</span> <span class="o">-</span> <span class="n">Phi_l</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># shape: (N, 1)</span>
@@ -204,16 +267,25 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    fmean: numpy.ndarray</span>
-<span class="sd">        mean of the predictive distribution</span>
+<span class="sd">        mean of the predictive distribution, shape (N, n_obj); the first</span>
+<span class="sd">        axis must be the N candidates, the rest is reshaped to (N, n_obj)</span>
 <span class="sd">    fstd: numpy.ndarray</span>
-<span class="sd">        standard deviation of the predictive distribution</span>
+<span class="sd">        standard deviation of the predictive distribution, any shape with</span>
+<span class="sd">        N * n_obj elements (reshaped to (N, n_obj))</span>
 <span class="sd">    pareto: Pareto object</span>
-<span class="sd">        Pareto object</span>
+<span class="sd">        Pareto object.  The non-dominated region is divided into cells and</span>
+<span class="sd">        the reference points are set by default if not done yet.</span>
+
+<span class="sd">    The result is the expected hypervolume improvement when the objectives</span>
+<span class="sd">    are independent normal variables with mean fmean and standard deviation</span>
+<span class="sd">    fstd, where predictions beyond reference_max in any objective contribute</span>
+<span class="sd">    zero (they are not clipped).  It holds only while the front lies between</span>
+<span class="sd">    reference_min and reference_max.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    score: numpy.ndarray</span>
-<span class="sd">        score of the candidate</span>
+<span class="sd">        score of the candidates, shape (N,)</span>
 <span class="sd">    """</span>
 
     <span class="k">if</span> <span class="n">pareto</span><span class="o">.</span><span class="n">cells</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -222,10 +294,7 @@
     <span class="n">N</span> <span class="o">=</span> <span class="n">fmean</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">n_obj</span> <span class="o">=</span> <span class="n">pareto</span><span class="o">.</span><span class="n">num_objectives</span>
 
-    <span class="k">if</span> <span class="n">pareto</span><span class="o">.</span><span class="n">reference_min</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">pareto</span><span class="o">.</span><span class="n">set_reference_min</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">pareto</span><span class="o">.</span><span class="n">reference_max</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">pareto</span><span class="o">.</span><span class="n">set_reference_max</span><span class="p">()</span>
+    <span class="n">pareto</span><span class="o">.</span><span class="n">prepare_reference_points</span><span class="p">()</span>
     <span class="n">reference_min</span> <span class="o">=</span> <span class="n">pareto</span><span class="o">.</span><span class="n">reference_min</span>
     <span class="n">reference_max</span> <span class="o">=</span> <span class="n">pareto</span><span class="o">.</span><span class="n">reference_max</span>
 
@@ -239,51 +308,53 @@
 
     <span class="n">ax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_obj</span><span class="p">)</span>
 
-    <span class="c1"># convert to minimization problem</span>
+    <span class="c1"># cell bounds in the minimization problem, shape: (n_cell, n_obj)</span>
     <span class="n">l</span> <span class="o">=</span> <span class="n">front</span><span class="p">[</span><span class="n">pareto</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">ub</span><span class="p">,</span> <span class="n">ax</span><span class="p">]</span> <span class="o">*</span> <span class="o">-</span><span class="mi">1</span>
     <span class="n">u</span> <span class="o">=</span> <span class="n">front</span><span class="p">[</span><span class="n">pareto</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">lb</span><span class="p">,</span> <span class="n">ax</span><span class="p">]</span> <span class="o">*</span> <span class="o">-</span><span class="mi">1</span>
 
-    <span class="n">n_cell</span> <span class="o">=</span> <span class="n">pareto</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">lb</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-
-    <span class="c1"># shape: (n_cell, 1, n_cell, n_obj)</span>
-    <span class="n">l</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">l</span><span class="p">,</span> <span class="p">(</span><span class="n">n_cell</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
-    <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="p">(</span><span class="n">n_cell</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
-    <span class="n">a</span> <span class="o">=</span> <span class="n">l</span><span class="o">.</span><span class="n">transpose</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
-    <span class="n">b</span> <span class="o">=</span> <span class="n">u</span><span class="o">.</span><span class="n">transpose</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+    <span class="c1"># The hypervolume improvement of a point y is the sum over the cells</span>
+    <span class="c1"># [l, u] of the non-dominated region of vol([l, u] &amp; {z &gt;= y}), which</span>
+    <span class="c1"># vanishes for a dominated y.  Its expectation can therefore be taken</span>
+    <span class="c1"># over the whole box y &gt;= lo spanned by the cells, where it factorizes</span>
+    <span class="c1"># over the objectives: each cell costs n_obj closed-form terms, i.e.,</span>
+    <span class="c1"># O(N * n_cell * n_obj) instead of the O(N * n_cell**2 * n_obj) of</span>
+    <span class="c1"># summing over all pairs of cells.</span>
+    <span class="c1"># lo is -reference_max (when the front lies between the reference</span>
+    <span class="c1"># points): points beyond reference_max do not contribute</span>
+    <span class="n">lo</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">l</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># shape: (n_obj,)</span>
+    <span class="n">width</span> <span class="o">=</span> <span class="n">u</span> <span class="o">-</span> <span class="n">l</span>
 
     <span class="c1"># convert to minimization problem</span>
-    <span class="n">fmean</span> <span class="o">=</span> <span class="n">fmean</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">))</span> <span class="o">*</span> <span class="o">-</span><span class="mi">1</span>
-    <span class="n">fstd</span> <span class="o">=</span> <span class="n">fstd</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">))</span>
+    <span class="n">fmean</span> <span class="o">=</span> <span class="n">fmean</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">))</span> <span class="o">*</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="n">fstd</span> <span class="o">=</span> <span class="n">fstd</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">))</span>
+    <span class="n">score</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">N</span><span class="p">)</span>
 
-    <span class="c1"># calculate pdf, cdf</span>
-    <span class="n">phi_min_bu</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">pdf</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">u</span><span class="p">)</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
-    <span class="n">phi_max_al</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">pdf</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">l</span><span class="p">)</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
-    <span class="n">Phi_l</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">((</span><span class="n">l</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
-    <span class="n">Phi_u</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">((</span><span class="n">u</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
-    <span class="n">Phi_a</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">((</span><span class="n">a</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
-    <span class="n">Phi_b</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">((</span><span class="n">b</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span><span class="p">)</span>
-
-    <span class="c1">## calculate G</span>
-    <span class="n">is_type_A</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logical_and</span><span class="p">(</span><span class="n">a</span> <span class="o">&lt;</span> <span class="n">u</span><span class="p">,</span> <span class="n">l</span> <span class="o">&lt;</span> <span class="n">b</span><span class="p">)</span>
-    <span class="n">is_type_B</span> <span class="o">=</span> <span class="n">u</span> <span class="o">&lt;=</span> <span class="n">a</span>
-
-    <span class="c1"># note: Phi[max_or_min(x,y)] = max_or_min(Phi[x], Phi[y])</span>
-    <span class="n">EI_A</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="p">(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">Phi_a</span><span class="p">,</span> <span class="n">Phi_l</span><span class="p">)</span> <span class="o">-</span> <span class="n">Phi_l</span><span class="p">)</span>
-        <span class="o">+</span> <span class="p">(</span><span class="n">b</span> <span class="o">-</span> <span class="n">fmean</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">Phi_b</span><span class="p">,</span> <span class="n">Phi_u</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">Phi_a</span><span class="p">,</span> <span class="n">Phi_l</span><span class="p">))</span>
-        <span class="o">+</span> <span class="n">fstd</span> <span class="o">*</span> <span class="p">(</span><span class="n">phi_min_bu</span> <span class="o">-</span> <span class="n">phi_max_al</span><span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">EI_B</span> <span class="o">=</span> <span class="p">(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">Phi_u</span> <span class="o">-</span> <span class="n">Phi_l</span><span class="p">)</span>
-
-    <span class="n">G</span> <span class="o">=</span> <span class="n">EI_A</span> <span class="o">*</span> <span class="n">is_type_A</span> <span class="o">+</span> <span class="n">EI_B</span> <span class="o">*</span> <span class="n">is_type_B</span>
-    <span class="n">score</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">G</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">3</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># shape: (N, 1)</span>
+    <span class="c1"># process the candidates in blocks to bound the temporary memory</span>
+    <span class="n">block</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">_EHVI_BLOCK_ELEMENTS</span> <span class="o">//</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">l</span><span class="o">.</span><span class="n">size</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">block</span><span class="p">):</span>
+        <span class="n">stop</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="n">block</span><span class="p">,</span> <span class="n">N</span><span class="p">)</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">fmean</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>  <span class="c1"># shape: (n, 1, n_obj)</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="n">fstd</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="n">zl</span> <span class="o">=</span> <span class="p">(</span><span class="n">l</span> <span class="o">-</span> <span class="n">m</span><span class="p">)</span> <span class="o">/</span> <span class="n">s</span>  <span class="c1"># shape: (n, n_cell, n_obj)</span>
+        <span class="n">zu</span> <span class="o">=</span> <span class="p">(</span><span class="n">u</span> <span class="o">-</span> <span class="n">m</span><span class="p">)</span> <span class="o">/</span> <span class="n">s</span>
+        <span class="n">Phi_l</span> <span class="o">=</span> <span class="n">_norm_cdf</span><span class="p">(</span><span class="n">zl</span><span class="p">)</span>
+        <span class="n">Phi_lo</span> <span class="o">=</span> <span class="n">_norm_cdf</span><span class="p">((</span><span class="n">lo</span> <span class="o">-</span> <span class="n">m</span><span class="p">)</span> <span class="o">/</span> <span class="n">s</span><span class="p">)</span>
+        <span class="c1"># E[(u - max(l, Y))^+ ; Y &gt;= lo] for Y ~ N(m, s^2)</span>
+        <span class="n">G</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">width</span> <span class="o">*</span> <span class="p">(</span><span class="n">Phi_l</span> <span class="o">-</span> <span class="n">Phi_lo</span><span class="p">)</span>
+            <span class="o">+</span> <span class="p">(</span><span class="n">u</span> <span class="o">-</span> <span class="n">m</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">_norm_cdf</span><span class="p">(</span><span class="n">zu</span><span class="p">)</span> <span class="o">-</span> <span class="n">Phi_l</span><span class="p">)</span>
+            <span class="o">+</span> <span class="n">s</span> <span class="o">*</span> <span class="p">(</span><span class="n">_norm_pdf</span><span class="p">(</span><span class="n">zu</span><span class="p">)</span> <span class="o">-</span> <span class="n">_norm_pdf</span><span class="p">(</span><span class="n">zl</span><span class="p">))</span>
+        <span class="p">)</span>
+        <span class="n">score</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">G</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">score</span></div>
 
 
 
 <div class="viewcode-block" id="TS">
 <a class="viewcode-back" href="../../../api/physbo.search.score_multi.html#physbo.search.score_multi.TS">[ドキュメント]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">TS</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">TS</span><span class="p">(</span>
+    <span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span>
+<span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Thompson Sampling for multi-objective optimization.</span>
 
 <span class="sd">    Parameters</span>
@@ -308,8 +379,11 @@
 <span class="sd">        Score array with 1 at the chosen index and 0 elsewhere.</span>
 <span class="sd">    """</span>
 
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
     <span class="n">score</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_samples</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="n">i</span><span class="p">)</span>
+        <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_samples</span><span class="p">(</span>
+            <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="n">i</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span>
+        <span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">predictor</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">)</span>
     <span class="p">]</span>
     <span class="n">score</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">score</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">),</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span><span class="o">.</span><span class="n">T</span>
@@ -318,14 +392,13 @@
     <span class="k">if</span> <span class="n">reduced_candidate_num</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">score</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">reduced_candidate_num</span><span class="p">:</span>
         <span class="n">use_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">score</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">use_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">reduced_candidate_num</span><span class="p">)</span>
-        <span class="n">use_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">use_idx</span><span class="p">,</span> <span class="n">reduced_candidate_num</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">use_idx</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">score</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">reduced_candidate_num</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
     <span class="c1"># pareto.update_front(score)</span>
     <span class="n">pareto</span><span class="o">.</span><span class="n">update_front</span><span class="p">(</span><span class="n">score</span><span class="p">[</span><span class="n">use_idx</span><span class="p">,</span> <span class="p">:])</span>
 
     <span class="c1"># randomly choose candidate from pareto frontiers</span>
-    <span class="n">chosen_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">pareto</span><span class="o">.</span><span class="n">front_num</span><span class="p">)</span>
+    <span class="n">chosen_idx</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">pareto</span><span class="o">.</span><span class="n">front_num</span><span class="p">)</span>
     <span class="n">score_res</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">score</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
     <span class="n">score_res</span><span class="p">[</span><span class="n">use_idx</span><span class="p">[</span><span class="n">chosen_idx</span><span class="p">]]</span> <span class="o">=</span> <span class="mi">1</span>  <span class="c1"># only chosen_idx th value is one.</span>
 
@@ -347,6 +420,154 @@
     <span class="n">fmean</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">fmean</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
     <span class="n">fstd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">fcov</span><span class="p">))</span><span class="o">.</span><span class="n">T</span>
     <span class="k">return</span> <span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span>
+
+
+<div class="viewcode-block" id="ExpectedHypervolumeImprovement">
+<a class="viewcode-back" href="../../../api/physbo.search.score_multi.html#physbo.search.score_multi.ExpectedHypervolumeImprovement">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ExpectedHypervolumeImprovement</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Callable hypervolume acquisition function wrapping :func:`EHVI`.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    Called with predictor_list, training, test and pareto as positional</span>
+<span class="sd">    arguments. Returns scores of shape ``(test.X.shape[0],)``.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    EHVI : Acquisition function using posterior means and standard deviations.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"EHVI"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">pareto</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return acquisition scores for test points."""</span>
+        <span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span> <span class="o">=</span> <span class="n">_get_fmean_fstd</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">EHVI</span><span class="p">(</span><span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span><span class="p">,</span> <span class="n">pareto</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="HypervolumeProbabilityOfImprovement">
+<a class="viewcode-back" href="../../../api/physbo.search.score_multi.html#physbo.search.score_multi.HypervolumeProbabilityOfImprovement">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">HypervolumeProbabilityOfImprovement</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Callable hypervolume acquisition function wrapping :func:`HVPI`.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    Called with predictor_list, training, test and pareto as positional</span>
+<span class="sd">    arguments. Returns scores of shape ``(test.X.shape[0],)``.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    HVPI : Acquisition function using posterior means and standard deviations.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"HVPI"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">pareto</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return acquisition scores for test points."""</span>
+        <span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span> <span class="o">=</span> <span class="n">_get_fmean_fstd</span><span class="p">(</span><span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">HVPI</span><span class="p">(</span><span class="n">fmean</span><span class="p">,</span> <span class="n">fstd</span><span class="p">,</span> <span class="n">pareto</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="ThompsonSampling">
+<a class="viewcode-back" href="../../../api/physbo.search.score_multi.html#physbo.search.score_multi.ThompsonSampling">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ThompsonSampling</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Callable multi-objective Thompson sampling wrapping :func:`TS`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    alpha : float, optional</span>
+<span class="sd">        Posterior sampling scale. Default is 1.0.</span>
+<span class="sd">    reduced_candidate_num : int, optional</span>
+<span class="sd">        Maximum number of candidates used for Pareto front calculation.</span>
+<span class="sd">        Default is None, which uses all candidates.</span>
+<span class="sd">    rng : rng object, optional</span>
+<span class="sd">        Random number generator for the posterior samples and the choice</span>
+<span class="sd">        among the Pareto front; None (default) draws from the global</span>
+<span class="sd">        ``numpy.random`` state. An instance given to a policy without a</span>
+<span class="sd">        generator of its own borrows the policy's (see</span>
+<span class="sd">        :func:`physbo._rng.attach_rng`).</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    TS : Multi-objective Thompson sampling acquisition function.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"TS"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduced_candidate_num</span> <span class="o">=</span> <span class="n">reduced_candidate_num</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor_list</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">pareto</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return scores of shape ``(test.X.shape[0],)``; pareto is unused."""</span>
+        <span class="k">return</span> <span class="n">TS</span><span class="p">(</span>
+            <span class="n">predictor_list</span><span class="p">,</span>
+            <span class="n">training</span><span class="p">,</span>
+            <span class="n">test</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span>
+            <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">reduced_candidate_num</span><span class="p">,</span>
+            <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="resolve">
+<a class="viewcode-back" href="../../../api/physbo.search.score_multi.html#physbo.search.score_multi.resolve">[ドキュメント]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Resolve a multi-objective score name or return a callable unchanged.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    score : str or callable</span>
+<span class="sd">        "EHVI", "HVPI", "TS", or a callable accepting predictor_list,</span>
+<span class="sd">        training, test and pareto as positional arguments.</span>
+<span class="sd">    alpha : float, optional</span>
+<span class="sd">        Posterior sampling scale for "TS". Default is 1.0.</span>
+<span class="sd">    reduced_candidate_num : int, optional</span>
+<span class="sd">        Candidate limit for "TS". Default is None, using all candidates.</span>
+<span class="sd">    rng : rng object, optional</span>
+<span class="sd">        Random number generator for "TS". A callable that holds a</span>
+<span class="sd">        generator in an ``rng`` attribute and was not given one of its</span>
+<span class="sd">        own (the built-in :class:`ThompsonSampling`) is attached to it</span>
+<span class="sd">        (see :func:`physbo._rng.attach_rng`). Default is None, the global</span>
+<span class="sd">        ``numpy.random`` state.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    callable</span>
+<span class="sd">        Acquisition function. Existing callables are returned unchanged.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    NotImplementedError</span>
+<span class="sd">        If the score name is unknown.</span>
+<span class="sd">    TypeError</span>
+<span class="sd">        If score is a class rather than an instance, or is neither a string</span>
+<span class="sd">        nor a callable.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"score must be an instance, not a class. Pass </span><span class="si">{</span><span class="n">score</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">() instead."</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">score</span> <span class="o">==</span> <span class="s2">"EHVI"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ExpectedHypervolumeImprovement</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">score</span> <span class="o">==</span> <span class="s2">"HVPI"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">HypervolumeProbabilityOfImprovement</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">score</span> <span class="o">==</span> <span class="s2">"TS"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ThompsonSampling</span><span class="p">(</span>
+                <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">reduced_candidate_num</span><span class="o">=</span><span class="n">reduced_candidate_num</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span>
+            <span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"mode must be EHVI, HVPI or TS."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">score</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">attach_rng</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">score</span>
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"score must be a string or callable."</span><span class="p">)</span></div>
+
 </pre></div>
 
            </div>
@@ -377,7 +598,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -387,14 +608,14 @@
         
         <dd>
         
-          <a href="../../../../../3.2.1/en/_modules/physbo/search/score_multi.html">en</a>
+          <a href="../../../../../master/en/_modules/physbo/search/score_multi.html">en</a>
         
         </dd>
       
         
         <dd>
         <strong>
-          <a href="../../../../../3.2.1/ja/_modules/physbo/search/score_multi.html">ja</a>
+          <a href="../../../../../master/ja/_modules/physbo/search/score_multi.html">ja</a>
         </strong>
         </dd>
       
@@ -410,15 +631,8 @@
       
         
         <dd>
-        
-          <a href="../../../../../master/ja/_modules/physbo/search/score_multi.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../../../3.2.1/ja/_modules/physbo/search/score_multi.html">3.2.1</a>
+          <a href="../../../../../master/ja/_modules/physbo/search/score_multi.html">master</a>
         </strong>
         </dd>
       

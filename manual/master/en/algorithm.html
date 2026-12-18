@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Algorithm &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>Algorithm &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/custom.css?v=edec8d6d" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="_static/documentation_options.js?v=3eb8911e"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -23,8 +23,8 @@
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="PHYSBO API Reference" href="api.html" />
-    <link rel="prev" title="Optimization in Continuous Space" href="notebook/tutorial_range.html" /> 
+    <link rel="next" title="Random numbers and reproducibility" href="random_numbers.html" />
+    <link rel="prev" title="Detailed Settings for Learning" href="setconfig.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -47,16 +47,24 @@
 </div>
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
-<ul class="current">
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="introduction.html">Introduction</a></li>
 <li class="toctree-l1"><a class="reference internal" href="install.html">Basic usage</a></li>
 <li class="toctree-l1"><a class="reference internal" href="notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul class="current">
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Algorithm</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#bayesian-optimization">Bayesian optimization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#accelerating-bayesian-optimization-with-physbo">Accelerating Bayesian Optimization with PHYSBO</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#importance-of-explanatory-variables-in-regression-models">Importance of Explanatory Variables in Regression Models</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
@@ -132,6 +140,71 @@ In addition, the EI score is the expected value of the difference between the pr
 <div class="math notranslate nohighlight">
 \[\text{EI} (\mathbf{x}) = [\mu_c (\mathbf{x})-y_{\max}] \Phi (z (\mathbf{x})) + \sigma_c (\mathbf{x}) \phi (z (\mathbf{x})), \ \ \ z(\mathbf{x}) = \frac{\mu_c (\mathbf{x}) - y_{\max}}{\sigma_c (\mathbf{x})},\]</div>
 <p>where <span class="math notranslate nohighlight">\(\phi(\cdot)\)</span> is a probability density function.</p>
+<p>The Upper Confidence Bound (UCB) is also available. Its score is given by</p>
+<div class="math notranslate nohighlight">
+\[\text{UCB} (\mathbf{x}) = \mu_c (\mathbf{x}) + \beta \, \sigma_c (\mathbf{x}),\]</div>
+<p>where <span class="math notranslate nohighlight">\(\beta \geq 0\)</span> is a trade-off parameter between exploitation and
+exploration. A larger <span class="math notranslate nohighlight">\(\beta\)</span> puts more weight on the uncertainty
+<span class="math notranslate nohighlight">\(\sigma_c (\mathbf{x})\)</span> (exploration), while <span class="math notranslate nohighlight">\(\beta = 0\)</span> reduces to
+greedy exploitation of the posterior mean <span class="math notranslate nohighlight">\(\mu_c (\mathbf{x})\)</span>.</p>
+<p>In <code class="docutils literal notranslate"><span class="pre">range</span></code> and <code class="docutils literal notranslate"><span class="pre">range_unified</span></code>, the built-in Thompson sampling score
+fixes one posterior function sample throughout each optimizer call, even in
+serial runs. Later points in a batch use one fixed sample for each model
+with virtual observations. A BLM uses sampled posterior weights. A GP
+approximates the prior sample with random features and applies the data
+correction with the exact kernel
+(pathwise conditioning; <a class="reference external" href="https://proceedings.mlr.press/v119/wilson20a.html">Wilson et al., ICML 2020</a>).
+Pass
+<code class="docutils literal notranslate"><span class="pre">physbo.search.score.ThompsonSampling(num_basis=1000)</span></code> to set a positive
+number of features. This setting differs from <code class="docutils literal notranslate"><span class="pre">num_rand_basis</span></code>, which
+replaces the GP with a BLM. A kernel without <code class="docutils literal notranslate"><span class="pre">rand_expans</span></code> raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Only built-in <code class="docutils literal notranslate"><span class="pre">ThompsonSampling</span></code> instances and their
+subclasses are fixed; user callables keep their own behavior. Direct calls
+to <code class="docutils literal notranslate"><span class="pre">get_score(&quot;TS&quot;,</span> <span class="pre">xs=...)</span></code> continue to draw a new joint sample over the
+supplied points on each call.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Select the acquisition function with <code class="docutils literal notranslate"><span class="pre">score</span></code> in <code class="docutils literal notranslate"><span class="pre">bayes_search</span></code> or
+<code class="docutils literal notranslate"><span class="pre">mode</span></code> in <code class="docutils literal notranslate"><span class="pre">get_score</span></code>: a built-in name (<code class="docutils literal notranslate"><span class="pre">&quot;TS&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;EI&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;PI&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;UCB&quot;</span></code>) or a callable. For string <code class="docutils literal notranslate"><span class="pre">&quot;TS&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">config.search.alpha</span></code> sets
+the sampling scale in <code class="docutils literal notranslate"><span class="pre">bayes_search</span></code>.</p>
+<p>The classes in <code class="docutils literal notranslate"><span class="pre">physbo.search.score</span></code> store parameters in their constructors:
+<code class="docutils literal notranslate"><span class="pre">ExpectedImprovement(fmax=None)</span></code>, <code class="docutils literal notranslate"><span class="pre">ProbabilityOfImprovement(fmax=None)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ThompsonSampling(alpha=1.0)</span></code> and <code class="docutils literal notranslate"><span class="pre">UpperConfidenceBound(beta=1.0)</span></code>.
+The following UCB specifications are equivalent (<code class="docutils literal notranslate"><span class="pre">ucb_beta</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">1.0</span></code>):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">policy</span><span class="o">.</span><span class="n">bayes_search</span><span class="p">(</span>
+    <span class="n">max_num_probes</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">simulator</span><span class="o">=</span><span class="n">sim</span><span class="p">,</span> <span class="n">score</span><span class="o">=</span><span class="s2">"UCB"</span><span class="p">,</span> <span class="n">ucb_beta</span><span class="o">=</span><span class="mf">2.0</span>
+<span class="p">)</span>
+<span class="n">policy</span><span class="o">.</span><span class="n">bayes_search</span><span class="p">(</span>
+    <span class="n">max_num_probes</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">simulator</span><span class="o">=</span><span class="n">sim</span><span class="p">,</span>
+    <span class="n">score</span><span class="o">=</span><span class="n">physbo</span><span class="o">.</span><span class="n">search</span><span class="o">.</span><span class="n">score</span><span class="o">.</span><span class="n">UpperConfidenceBound</span><span class="p">(</span><span class="n">beta</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>UCB is available for single-objective optimization (<code class="docutils literal notranslate"><span class="pre">discrete</span></code>,
+<code class="docutils literal notranslate"><span class="pre">discrete_unified</span></code>, <code class="docutils literal notranslate"><span class="pre">range</span></code> and <code class="docutils literal notranslate"><span class="pre">range_unified</span></code>).
+A custom callable returns a NumPy array of shape <code class="docutils literal notranslate"><span class="pre">(test.X.shape[0],)</span></code>;
+larger values are preferred:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">my_score</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+    <span class="n">mean</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="n">variance</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fcov</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">mean</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variance</span><span class="p">))</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
+
+<span class="n">policy</span><span class="o">.</span><span class="n">bayes_search</span><span class="p">(</span><span class="n">max_num_probes</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">simulator</span><span class="o">=</span><span class="n">sim</span><span class="p">,</span> <span class="n">score</span><span class="o">=</span><span class="n">my_score</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>For multi-objective optimization (<code class="docutils literal notranslate"><span class="pre">discrete_multi</span></code> / <code class="docutils literal notranslate"><span class="pre">range_multi</span></code>),
+the callable is invoked as <code class="docutils literal notranslate"><span class="pre">score(predictor_list,</span> <span class="pre">training,</span> <span class="pre">test,</span> <span class="pre">pareto)</span></code>;
+built-in classes are in <code class="docutils literal notranslate"><span class="pre">physbo.search.score_multi</span></code>.
+Thompson sampling (<code class="docutils literal notranslate"><span class="pre">&quot;TS&quot;</span></code>) is available in <code class="docutils literal notranslate"><span class="pre">discrete_multi</span></code> only:
+it chooses a point of the Pareto front of a posterior sample over the
+set of candidates, while <code class="docutils literal notranslate"><span class="pre">range_multi</span></code> scores one point at a time, so
+<code class="docutils literal notranslate"><span class="pre">bayes_search</span></code> of <code class="docutils literal notranslate"><span class="pre">range_multi</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for it. In a
+continuous space, use <code class="docutils literal notranslate"><span class="pre">&quot;EHVI&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;HVPI&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">range_unified</span></code>
+with <code class="docutils literal notranslate"><span class="pre">physbo.search.unify.ParEGO</span></code> and <code class="docutils literal notranslate"><span class="pre">score=&quot;TS&quot;</span></code>.</p>
+</div>
 <ul class="simple">
 <li><p>Step3: Experiment (Simulation)</p></li>
 </ul>
@@ -223,8 +296,8 @@ X^{P}_{i,b} &amp;= X_{i,b} \ \ \ \text{for} \ b \neq a\end{split}\]</div>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="notebook/tutorial_range.html" class="btn btn-neutral float-left" title="Optimization in Continuous Space" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="api.html" class="btn btn-neutral float-right" title="PHYSBO API Reference" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="setconfig.html" class="btn btn-neutral float-left" title="Detailed Settings for Learning" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="random_numbers.html" class="btn btn-neutral float-right" title="Random numbers and reproducibility" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>
@@ -251,7 +324,7 @@ X^{P}_{i,b} &amp;= X_{i,b} \ \ \ \text{for} \ b \neq a\end{split}\]</div>
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -261,14 +334,14 @@ X^{P}_{i,b} &amp;= X_{i,b} \ \ \ \text{for} \ b \neq a\end{split}\]</div>
         
         <dd>
         <strong>
-          <a href="../../3.2.1/en/algorithm.html">en</a>
+          <a href="../../master/en/algorithm.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../3.2.1/ja/algorithm.html">ja</a>
+          <a href="../../master/ja/algorithm.html">ja</a>
         
         </dd>
       
@@ -284,15 +357,8 @@ X^{P}_{i,b} &amp;= X_{i,b} \ \ \ \text{for} \ b \neq a\end{split}\]</div>
       
         
         <dd>
-        
-          <a href="../../master/en/algorithm.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../3.2.1/en/algorithm.html">3.2.1</a>
+          <a href="../../master/en/algorithm.html">master</a>
         </strong>
         </dd>
       

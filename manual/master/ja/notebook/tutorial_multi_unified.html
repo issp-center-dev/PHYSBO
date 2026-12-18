@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>多目的最適化の高速計算 &mdash; PHYSBO 3.2.1 ドキュメント</title>
+  <title>多目的最適化の高速計算 &mdash; PHYSBO 3.3.0 ドキュメント</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
@@ -15,7 +15,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=720fe4f0"></script>
+      <script src="../_static/documentation_options.js?v=a7a22ab0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=4755f45a"></script>
@@ -55,6 +55,7 @@
 <li class="toctree-l1 current"><a class="reference internal" href="index.html">チュートリアル</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="tutorial_basic.html">PHYSBO の基本</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html">ガウス過程</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html">ARD (Automatic Relevance Determination) チュートリアル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_interactive_mode.html">インタラクティブに実行する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_once_mode.html">既存の計算結果を読み込んで実行する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_multi_probe.html">複数候補を一度に探索する</a></li>
@@ -79,7 +80,15 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial_range.html">連続空間での最適化</a></li>
 </ul>
 </li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">ベンチマーク関数</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
@@ -592,18 +601,19 @@ np.float64(0.30738182186615104)
 <p>Kita-Yabumoto-Mori-Nishikawa 関数を用いたベイズ最適化を行います。</p>
 <div class="math notranslate nohighlight">
 \[\begin{split}\begin{cases}
-f_1(x, y) = -x^2 + y^2 \\
+f_1(x, y) = -x^2 + y \\
 f_2(x, y) = 0.5x + y + 1 \\
 \end{cases}\end{split}\]</div>
 <p>の2つの目的関数を最大化する問題です。</p>
 <p>また、 <span class="math notranslate nohighlight">\(x\)</span> と <span class="math notranslate nohighlight">\(y\)</span> には</p>
 <div class="math notranslate nohighlight">
 \[\begin{split}\begin{cases}
-g_1(x, y) = 6.5 - x/6 - y \ge 0 \\
-g_2(x, y) = 7.5 - x/2 - y \ge 0 \\
-g_3(x, y) = 30 - 5x - y \ge 0 \\
+g_1(x, y) = x/6 + y \le 6.5 \\
+g_2(x, y) = x/2 + y \le 7.5 \\
+g_3(x, y) = 5x + y \le 30 \\
+x \ge 0, \quad y \ge 0
 \end{cases}\end{split}\]</div>
-<p>という制約条件があります。</p>
+<p>という制約条件があります。探索範囲は実行可能領域を含むように <span class="math notranslate nohighlight">\(0 \le x, y \le 7\)</span> とします。 どちらの目的関数も <span class="math notranslate nohighlight">\(y\)</span> について増加するので、Pareto 最適解は実行可能領域の上側の境界 <span class="math notranslate nohighlight">\(y = 6.5 - x/6\)</span> (<span class="math notranslate nohighlight">\(0 \le x \le 3\)</span>) の上にあります。</p>
 <p>Kita, H., Yabumoto, Y., Mori, N., Nishikawa, Y. (1996). Multi-objective optimization by means of the thermodynamical genetic algorithm. In: Voigt, HM., Ebeling, W., Rechenberg, I., Schwefel, HP. (eds) Parallel Problem Solving from Nature — PPSN IV. PPSN 1996. Lecture Notes in Computer Science, vol 1141. Springer, Berlin, Heidelberg. <a class="reference external" href="https://doi.org/10.1007/3-540-61723-X_1014">https://doi.org/10.1007/3-540-61723-X_1014</a></p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[15]:
@@ -643,8 +653,8 @@ g_3(x, y) = 30 - 5x - y \ge 0 \\
     <span class="n">steps_begin</span><span class="o">=</span><span class="n">num_random_search</span><span class="p">,</span>
     <span class="n">style_common</span><span class="o">=</span><span class="p">{</span><span class="s2">"marker"</span><span class="p">:</span> <span class="s2">"o"</span><span class="p">},</span>
 <span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">-</span><span class="mi">60</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="o">-</span><span class="mi">10</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">-</span><span class="mi">40</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"HVPI"</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -696,8 +706,8 @@ Text(0.5, 1.0, &#39;HVPI&#39;)
     <span class="n">steps_begin</span><span class="o">=</span><span class="n">num_random_search</span><span class="p">,</span>
     <span class="n">style_common</span><span class="o">=</span><span class="p">{</span><span class="s2">"marker"</span><span class="p">:</span> <span class="s2">"o"</span><span class="p">},</span>
 <span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">-</span><span class="mi">60</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="o">-</span><span class="mi">10</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">-</span><span class="mi">40</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"ParEGO"</span><span class="p">)</span>
 <br/></pre></div>
 </div>
@@ -749,8 +759,8 @@ Text(0.5, 1.0, &#39;ParEGO&#39;)
     <span class="n">steps_begin</span><span class="o">=</span><span class="n">num_random_search</span><span class="p">,</span>
     <span class="n">style_common</span><span class="o">=</span><span class="p">{</span><span class="s2">"marker"</span><span class="p">:</span> <span class="s2">"o"</span><span class="p">},</span>
 <span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">-</span><span class="mi">60</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="o">-</span><span class="mi">10</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">-</span><span class="mi">40</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"NDS"</span><span class="p">)</span>
 <br/></pre></div>
 </div>
@@ -818,26 +828,26 @@ Text(0.5, 1.0, &#39;NDS&#39;)
     <tr>
       <th>0</th>
       <td>NDS</td>
-      <td>1.802375</td>
-      <td>970.781427</td>
+      <td>1.671462</td>
+      <td>314.208073</td>
     </tr>
     <tr>
       <th>1</th>
       <td>ParEGO</td>
-      <td>1.819727</td>
-      <td>977.430256</td>
+      <td>1.663890</td>
+      <td>314.248914</td>
     </tr>
     <tr>
       <th>2</th>
       <td>HVPI</td>
-      <td>4.097177</td>
-      <td>932.139351</td>
+      <td>3.795489</td>
+      <td>314.403240</td>
     </tr>
   </tbody>
 </table>
 </div></div>
 </div>
-<p>この最適化問題では、 ParEGOがよい結果を出しています。</p>
+<p>この最適化問題では、3つの手法で得られる劣解領域体積にほとんど差はありません（差は 0.1% 未満です）。</p>
 </section>
 </section>
 </section>
@@ -875,7 +885,7 @@ Text(0.5, 1.0, &#39;NDS&#39;)
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -885,14 +895,14 @@ Text(0.5, 1.0, &#39;NDS&#39;)
         
         <dd>
         
-          <a href="../../../3.2.1/en/notebook/tutorial_multi_unified.html">en</a>
+          <a href="../../../master/en/notebook/tutorial_multi_unified.html">en</a>
         
         </dd>
       
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/ja/notebook/tutorial_multi_unified.html">ja</a>
+          <a href="../../../master/ja/notebook/tutorial_multi_unified.html">ja</a>
         </strong>
         </dd>
       
@@ -908,15 +918,8 @@ Text(0.5, 1.0, &#39;NDS&#39;)
       
         
         <dd>
-        
-          <a href="../../../master/ja/notebook/tutorial_multi_unified.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/ja/notebook/tutorial_multi_unified.html">3.2.1</a>
+          <a href="../../../master/ja/notebook/tutorial_multi_unified.html">master</a>
         </strong>
         </dd>
       

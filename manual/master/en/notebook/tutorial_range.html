@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Optimization in Continuous Space &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>Optimization in Continuous Space &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
@@ -15,7 +15,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="../_static/documentation_options.js?v=3eb8911e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -24,7 +24,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Algorithm" href="../algorithm.html" />
+    <link rel="next" title="Detailed Settings for Learning" href="../setconfig.html" />
     <link rel="prev" title="Fast Computation for Multi-objective Optimization" href="tutorial_multi_unified.html" /> 
 </head>
 
@@ -54,6 +54,7 @@
 <li class="toctree-l1 current"><a class="reference internal" href="index.html">Tutorials</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="tutorial_basic.html">Basic usage of PHYSBO</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_Gaussian_process.html">Gaussian process</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_ard.html">ARD (Automatic Relevance Determination) Tutorial</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_interactive_mode.html">Running PHYSBO interactively</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_once_mode.html">Restart calculations by reading existing calculation results</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial_multi_probe.html">Search multiple candidates at once</a></li>
@@ -62,11 +63,21 @@
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Optimization in Continuous Space</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#Basic-Usage">Basic Usage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#Acquisition-Function-Optimization-Algorithm">Acquisition Function Optimization Algorithm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#Constraints">Constraints</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#Example-scripts">Example scripts</a></li>
 </ul>
 </li>
 </ul>
 </li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
@@ -426,7 +437,7 @@ Done
 <li><p>“mapper”: Grid search</p></li>
 <li><p>“bayes”: Bayesian optimization</p></li>
 </ul>
-<p>The algorithms and hyperparameters of ODAT-SE are specified using a dictionary equivalent to the <code class="docutils literal notranslate"><span class="pre">[algorithm]</span></code> section of the <a class="reference external" href="https://issp-center-dev.github.io/ODAT-SE/manual/main/en/input.html#algorithm">ODAT-SE input file</a>.</p>
+<p>The algorithms and hyperparameters of ODAT-SE are specified using a dictionary equivalent to the <code class="docutils literal notranslate"><span class="pre">[algorithm]</span></code> section of the <a class="reference external" href="https://issp-center-dev.github.io/ODAT-SE/manual/main/en/input/algorithm.html">ODAT-SE input file</a>.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">physbo.search.optimize.odatse.default_alg_dict</span></code> function creates a template for this dictionary, so modify the parameters as needed.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[9]:
@@ -794,6 +805,109 @@ Best Result:
 <img alt="../_images/notebook_tutorial_range_21_1.png" src="../_images/notebook_tutorial_range_21_1.png" />
 </div>
 </div>
+<p>If <code class="docutils literal notranslate"><span class="pre">comm=None</span></code> is specified (or <code class="docutils literal notranslate"><span class="pre">comm</span></code> is omitted) when creating a PHYSBO Policy, execution is serial, as with the discrete-space version and <code class="docutils literal notranslate"><span class="pre">random.Optimizer</span></code>. For parallel execution, specify <code class="docutils literal notranslate"><span class="pre">comm=MPI.COMM_WORLD</span></code> when creating the PHYSBO Policy.</p>
+<p>Note that if <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> is installed, ODAT-SE initializes the MPI environment internally via <code class="docutils literal notranslate"><span class="pre">MPI.Init()</span></code>, even for serial execution. To prevent this, set the environment variable <code class="docutils literal notranslate"><span class="pre">ODATSE_NOMPI=1</span></code> beforehand (e.g. <code class="docutils literal notranslate"><span class="pre">ODATSE_NOMPI=1</span> <span class="pre">python</span> <span class="pre">script.py</span></code>).</p>
+</section>
+<section id="Constraints">
+<h2>Constraints<a class="headerlink" href="#Constraints" title="Link to this heading"></a></h2>
+<p>In addition to the search range <code class="docutils literal notranslate"><span class="pre">min_X</span></code> and <code class="docutils literal notranslate"><span class="pre">max_X</span></code>, inequality constraints can be specified by the <code class="docutils literal notranslate"><span class="pre">constraint</span></code> keyword of the constructor of <code class="docutils literal notranslate"><span class="pre">Policy</span></code>. <code class="docutils literal notranslate"><span class="pre">constraint</span></code> is a function that receives an <span class="math notranslate nohighlight">\(N\times D\)</span> array <code class="docutils literal notranslate"><span class="pre">x</span></code> and returns a boolean array of length <span class="math notranslate nohighlight">\(N\)</span> telling whether each point satisfies the constraints. This is the same function as the <code class="docutils literal notranslate"><span class="pre">constraint</span></code> passed to <code class="docutils literal notranslate"><span class="pre">physbo.search.utility.make_grid</span></code> in the discrete space version.</p>
+<p>As an example, we impose the constraint <span class="math notranslate nohighlight">\(x_1 + x_2 \ge 1\)</span>. Since the optimal solution without the constraint, <span class="math notranslate nohighlight">\(x = (0, 0)\)</span>, does not satisfy the constraint, the optimal solution becomes <span class="math notranslate nohighlight">\(x = (0.5, 0.5)\)</span> on the boundary of the constraint.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[12]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">constraint</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mf">1.0</span>
+</pre></div>
+</div>
+</div>
+<p>When <code class="docutils literal notranslate"><span class="pre">constraint</span></code> is specified, <code class="docutils literal notranslate"><span class="pre">random_search</span></code> and <code class="docutils literal notranslate"><span class="pre">bayes_search</span></code> propose only points that satisfy the constraint. <code class="docutils literal notranslate"><span class="pre">simulator</span></code> is never called with a point that violates the constraint. The same holds when only candidate points are requested without <code class="docutils literal notranslate"><span class="pre">simulator</span></code> (interactive mode).</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[13]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">policy</span> <span class="o">=</span> <span class="n">physbo</span><span class="o">.</span><span class="n">search</span><span class="o">.</span><span class="n">range</span><span class="o">.</span><span class="n">Policy</span><span class="p">(</span><span class="n">min_X</span><span class="o">=</span><span class="n">min_X</span><span class="p">,</span> <span class="n">max_X</span><span class="o">=</span><span class="n">max_X</span><span class="p">,</span> <span class="n">constraint</span><span class="o">=</span><span class="n">constraint</span><span class="p">)</span>
+<span class="n">policy</span><span class="o">.</span><span class="n">set_seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+<span class="n">policy</span><span class="o">.</span><span class="n">random_search</span><span class="p">(</span><span class="n">max_num_probes</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">simulator</span><span class="o">=</span><span class="n">simulator</span><span class="p">,</span> <span class="n">is_disp</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">res</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">bayes_search</span><span class="p">(</span><span class="n">max_num_probes</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">simulator</span><span class="o">=</span><span class="n">simulator</span><span class="p">,</span> <span class="n">score</span><span class="o">=</span><span class="s2">"EI"</span><span class="p">,</span> <span class="n">is_disp</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="n">best_fx</span><span class="p">,</span> <span class="n">best_X</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">export_all_sequence_best_fx</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"best_fx ="</span><span class="p">,</span> <span class="n">best_fx</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"best_X  ="</span><span class="p">,</span> <span class="n">best_X</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+best_fx = -0.5027957311543324
+best_X  = [0.47113926 0.52992785]
+</pre></div></div>
+</div>
+<p>Indeed, all the evaluated points satisfy the constraint.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[14]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">X</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">action_X</span><span class="p">[:</span><span class="n">res</span><span class="o">.</span><span class="n">total_num_search</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"all feasible:"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">constraint</span><span class="p">(</span><span class="n">X</span><span class="p">)))</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">fill</span><span class="p">([</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">"lightgray"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"feasible region"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">X</span><span class="p">[:</span><span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">X</span><span class="p">[:</span><span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s2">"random_search"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="mi">10</span><span class="p">:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">X</span><span class="p">[</span><span class="mi">10</span><span class="p">:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s2">"bayes_search"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlim</span><span class="p">(</span><span class="n">min_X</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">max_X</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylim</span><span class="p">(</span><span class="n">min_X</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">max_X</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">set_aspect</span><span class="p">(</span><span class="s2">"equal"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s2">"lower left"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+all feasible: True
+</pre></div></div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<img alt="../_images/notebook_tutorial_range_28_1.png" src="../_images/notebook_tutorial_range_28_1.png" />
+</div>
+</div>
+<p>Some notes on the search with constraints:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">random_search</span></code> redraws uniform random numbers until a point satisfying the constraint is obtained (rejection sampling). Therefore, equality constraints and problems whose feasible region is extremely small compared with the search range cannot be handled. If no feasible point is obtained within <code class="docutils literal notranslate"><span class="pre">policy.max_trials_per_point</span></code> (10000 by default) draws per point, <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> is raised.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">bayes_search</span></code>, the acquisition function is passed to the optimizer with the value <span class="math notranslate nohighlight">\(-\infty\)</span> at points violating the constraint. The random search used when <code class="docutils literal notranslate"><span class="pre">optimizer</span></code> is not specified chooses <code class="docutils literal notranslate"><span class="pre">nsamples</span></code> points satisfying the constraint. When you create <code class="docutils literal notranslate"><span class="pre">physbo.search.optimize.random.Optimizer</span></code> by yourself, pass <code class="docutils literal notranslate"><span class="pre">constraint</span></code> to it as well. The constraint is respected even if you do not, but the samples violating the constraint are wasted.</p></li>
+<li><p>If the optimizer does not return a feasible point, a warning is issued and a random feasible point is proposed instead. This happens for “minsearch” of ODAT-SE when its initial point violates the constraint. “bayes” of ODAT-SE cannot be combined with <code class="docutils literal notranslate"><span class="pre">constraint</span></code>, because it cannot handle infinite function values.</p></li>
+<li><p>Points given from outside by <code class="docutils literal notranslate"><span class="pre">initial_data</span></code> or <code class="docutils literal notranslate"><span class="pre">write</span></code> are not checked.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">constraint</span></code> is not saved by <code class="docutils literal notranslate"><span class="pre">save</span></code>. Pass it again to the constructor of the <code class="docutils literal notranslate"><span class="pre">Policy</span></code> that calls <code class="docutils literal notranslate"><span class="pre">load</span></code>. <code class="docutils literal notranslate"><span class="pre">save_checkpoint</span></code> pickles it together with the policy, so it must be picklable (a function defined at module level or a method, not a lambda).</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">constraint</span></code> can be specified in the same way for the multi-objective policies <code class="docutils literal notranslate"><span class="pre">physbo.search.range_multi.Policy</span></code> and <code class="docutils literal notranslate"><span class="pre">physbo.search.range_unified.Policy</span></code>. For example, a constrained test function is optimized in the discrete and the continuous space as follows.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fn</span> <span class="o">=</span> <span class="n">physbo</span><span class="o">.</span><span class="n">test_functions</span><span class="o">.</span><span class="n">multi_objective</span><span class="o">.</span><span class="n">BinhKorn</span><span class="p">()</span>
+
+<span class="c1"># discrete space: prepare only the candidates satisfying the constraint</span>
+<span class="n">test_X</span> <span class="o">=</span> <span class="n">physbo</span><span class="o">.</span><span class="n">search</span><span class="o">.</span><span class="n">utility</span><span class="o">.</span><span class="n">make_grid</span><span class="p">(</span><span class="n">fn</span><span class="o">.</span><span class="n">min_X</span><span class="p">,</span> <span class="n">fn</span><span class="o">.</span><span class="n">max_X</span><span class="p">,</span> <span class="mi">101</span><span class="p">,</span> <span class="n">constraint</span><span class="o">=</span><span class="n">fn</span><span class="o">.</span><span class="n">constraint</span><span class="p">)</span>
+<span class="n">policy</span> <span class="o">=</span> <span class="n">physbo</span><span class="o">.</span><span class="n">search</span><span class="o">.</span><span class="n">discrete_multi</span><span class="o">.</span><span class="n">Policy</span><span class="p">(</span><span class="n">test_X</span><span class="o">=</span><span class="n">test_X</span><span class="p">,</span> <span class="n">num_objectives</span><span class="o">=</span><span class="n">fn</span><span class="o">.</span><span class="n">nobj</span><span class="p">)</span>
+
+<span class="c1"># continuous space: pass the constraint to Policy</span>
+<span class="n">policy</span> <span class="o">=</span> <span class="n">physbo</span><span class="o">.</span><span class="n">search</span><span class="o">.</span><span class="n">range_multi</span><span class="o">.</span><span class="n">Policy</span><span class="p">(</span>
+    <span class="n">min_X</span><span class="o">=</span><span class="n">fn</span><span class="o">.</span><span class="n">min_X</span><span class="p">,</span> <span class="n">max_X</span><span class="o">=</span><span class="n">fn</span><span class="o">.</span><span class="n">max_X</span><span class="p">,</span> <span class="n">constraint</span><span class="o">=</span><span class="n">fn</span><span class="o">.</span><span class="n">constraint</span><span class="p">,</span> <span class="n">num_objectives</span><span class="o">=</span><span class="n">fn</span><span class="o">.</span><span class="n">nobj</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="Example-scripts">
+<h2>Example scripts<a class="headerlink" href="#Example-scripts" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference external" href="https://raw.githubusercontent.com/issp-center-dev/PHYSBO/master/examples/single_objective/range.py">Single-objective range.py</a>: Demonstrates continuous single-objective optimization within input bounds using an MPI-enabled policy.</p></li>
+<li><p><a class="reference external" href="https://raw.githubusercontent.com/issp-center-dev/PHYSBO/master/examples/multiple_objective/range.py">Multi-objective range.py</a>: Demonstrates continuous optimization of two objectives using Expected Hypervolume Improvement (EHVI), then exports the observed Pareto front and its input coordinates.</p></li>
+</ul>
+<p>Both examples generate their own objective values, so no CSV file is required. The single-objective example additionally requires <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> and a compatible MPI installation.</p>
 </section>
 </section>
 
@@ -802,7 +916,7 @@ Best Result:
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="tutorial_multi_unified.html" class="btn btn-neutral float-left" title="Fast Computation for Multi-objective Optimization" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="../algorithm.html" class="btn btn-neutral float-right" title="Algorithm" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="../setconfig.html" class="btn btn-neutral float-right" title="Detailed Settings for Learning" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>
@@ -829,7 +943,7 @@ Best Result:
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -839,14 +953,14 @@ Best Result:
         
         <dd>
         <strong>
-          <a href="../../../3.2.1/en/notebook/tutorial_range.html">en</a>
+          <a href="../../../master/en/notebook/tutorial_range.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../../3.2.1/ja/notebook/tutorial_range.html">ja</a>
+          <a href="../../../master/ja/notebook/tutorial_range.html">ja</a>
         
         </dd>
       
@@ -862,15 +976,8 @@ Best Result:
       
         
         <dd>
-        
-          <a href="../../../master/en/notebook/tutorial_range.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../3.2.1/en/notebook/tutorial_range.html">3.2.1</a>
+          <a href="../../../master/en/notebook/tutorial_range.html">master</a>
         </strong>
         </dd>
       

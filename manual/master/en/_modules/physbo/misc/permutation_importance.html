@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>physbo.misc.permutation_importance &mdash; PHYSBO 3.2.1 documentation</title>
+  <title>physbo.misc.permutation_importance &mdash; PHYSBO 3.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=edec8d6d" />
@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=eb155f5e"></script>
+      <script src="../../../_static/documentation_options.js?v=3eb8911e"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -46,7 +46,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../introduction.html">Introduction</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../install.html">Basic usage</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../test_functions.html">Benchmark functions</a></li>
 </ul>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
@@ -87,14 +95,25 @@
 <span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
 <span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
 
+<span class="sd">"""Permutation feature importance for trained predictors."""</span>
+
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_rng</span>
 
 
 <span class="c1"># TODO: move to base_model after base_model is implemented</span>
 <div class="viewcode-block" id="get_permutation_importance">
 <a class="viewcode-back" href="../../../api/physbo.misc.permutation_importance.html#physbo.misc.permutation_importance.get_permutation_importance">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_permutation_importance</span><span class="p">(</span>
-    <span class="n">model</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">n_perm</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">split_features_parallel</span><span class="o">=</span><span class="kc">False</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">X</span><span class="p">,</span>
+    <span class="n">t</span><span class="p">,</span>
+    <span class="n">n_perm</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">split_features_parallel</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">query_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Calculating permutation importance of model</span>
@@ -109,6 +128,10 @@
 <span class="sd">        number of permutations</span>
 <span class="sd">    comm: MPI.Comm</span>
 <span class="sd">        MPI communicator</span>
+<span class="sd">    query_only: bool</span>
+<span class="sd">        If True, call model.get_post_fmean with a single argument (query points only),</span>
+<span class="sd">        for models like BLM where training is already set by prepare(). If False, use</span>
+<span class="sd">        two arguments (training, query) as in GP. Default is False.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    =======</span>
@@ -118,6 +141,7 @@
 <span class="sd">        importance_std</span>
 <span class="sd">    """</span>
 
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
     <span class="n">n_features</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="k">if</span> <span class="n">n_perm</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
@@ -125,7 +149,10 @@
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features</span><span class="p">)</span>
 
     <span class="n">model</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
-    <span class="n">fmean</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">query_only</span><span class="p">:</span>
+        <span class="n">fmean</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">fmean</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X</span><span class="p">)</span>
     <span class="n">MSE_base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">fmean</span> <span class="o">-</span> <span class="n">t</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -138,23 +165,26 @@
     <span class="n">features</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_features</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">split_features_parallel</span><span class="p">:</span>
         <span class="n">features</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array_split</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">mpisize</span><span class="p">)[</span><span class="n">mpirank</span><span class="p">]</span>
-    <span class="n">n_features_local</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">features</span><span class="p">)</span>
 
-    <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features_local</span><span class="p">)</span>
-    <span class="n">scores_2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features_local</span><span class="p">)</span>
+    <span class="c1"># Full-length arrays so we can index by global i_feature and Allreduce correctly</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features</span><span class="p">)</span>
+    <span class="n">scores_2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features</span><span class="p">)</span>
 
     <span class="k">for</span> <span class="n">i_feature</span> <span class="ow">in</span> <span class="n">features</span><span class="p">:</span>
         <span class="n">X_perm</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">i_perm</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_perm</span><span class="p">):</span>
-            <span class="n">X_perm</span><span class="p">[:,</span> <span class="n">i_feature</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">X_perm</span><span class="p">[:,</span> <span class="n">i_feature</span><span class="p">])</span>
-            <span class="n">fmean</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_perm</span><span class="p">)</span>
+            <span class="n">X_perm</span><span class="p">[:,</span> <span class="n">i_feature</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">X_perm</span><span class="p">[:,</span> <span class="n">i_feature</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">query_only</span><span class="p">:</span>
+                <span class="n">fmean</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">X_perm</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">fmean</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_perm</span><span class="p">)</span>
             <span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">fmean</span> <span class="o">-</span> <span class="n">t</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">-</span> <span class="n">MSE_base</span>
             <span class="n">scores</span><span class="p">[</span><span class="n">i_feature</span><span class="p">]</span> <span class="o">+=</span> <span class="n">s</span>
             <span class="n">scores_2</span><span class="p">[</span><span class="n">i_feature</span><span class="p">]</span> <span class="o">+=</span> <span class="n">s</span><span class="o">**</span><span class="mi">2</span>
 
     <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">mpisize</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="n">res</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features_local</span><span class="p">)</span>
-        <span class="n">res_2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features_local</span><span class="p">)</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features</span><span class="p">)</span>
+        <span class="n">res_2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_features</span><span class="p">)</span>
         <span class="n">comm</span><span class="o">.</span><span class="n">Allreduce</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">res</span><span class="p">)</span>  <span class="c1"># default of op is MPI.SUM</span>
         <span class="n">comm</span><span class="o">.</span><span class="n">Allreduce</span><span class="p">(</span><span class="n">scores_2</span><span class="p">,</span> <span class="n">res_2</span><span class="p">)</span>
         <span class="n">scores</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">res</span>
@@ -198,7 +228,7 @@
 <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
   <span class="rst-current-version" data-toggle="rst-current-version">
     <span class="fa fa-book"> Read the Docs</span>
-    v: 3.2.1
+    v: master
     <span class="fa fa-caret-down"></span>
   </span>
   <div class="rst-other-versions">
@@ -208,14 +238,14 @@
         
         <dd>
         <strong>
-          <a href="../../../../../3.2.1/en/_modules/physbo/misc/permutation_importance.html">en</a>
+          <a href="../../../../../master/en/_modules/physbo/misc/permutation_importance.html">en</a>
         </strong>
         </dd>
       
         
         <dd>
         
-          <a href="../../../../../3.2.1/ja/_modules/physbo/misc/permutation_importance.html">ja</a>
+          <a href="../../../../../master/ja/_modules/physbo/misc/permutation_importance.html">ja</a>
         
         </dd>
       
@@ -231,15 +261,8 @@
       
         
         <dd>
-        
-          <a href="../../../../../master/en/_modules/physbo/misc/permutation_importance.html">master</a>
-        
-        </dd>
-      
-        
-        <dd>
         <strong>
-          <a href="../../../../../3.2.1/en/_modules/physbo/misc/permutation_importance.html">3.2.1</a>
+          <a href="../../../../../master/en/_modules/physbo/misc/permutation_importance.html">master</a>
         </strong>
         </dd>
       
