@@ -1,0 +1,370 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>physbo.search.optimize.random &mdash; PHYSBO 3.3.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css?v=edec8d6d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=3eb8911e"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html">
+            
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../install.html">Basic usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../test_functions.html">Benchmark functions</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../acknowledgement.html">Acknowledgement</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contact.html">Contact</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">PHYSBO</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">physbo.search.optimize.random</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for physbo.search.optimize.random</h1><div class="highlight"><pre>
+<span></span><span class="c1"># SPDX-License-Identifier: MPL-2.0</span>
+<span class="c1"># Copyright (C) 2025- The University of Tokyo</span>
+<span class="c1">#</span>
+<span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">...</span><span class="w"> </span><span class="kn">import</span> <span class="n">_mpi</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_rng</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">sample_feasible</span>
+
+
+<div class="viewcode-block" id="Optimizer">
+<a class="viewcode-back" href="../../../../api/physbo.search.optimize.random.html#physbo.search.optimize.random.Optimizer">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Optimizer</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Random search for the maximum of a function within bounds.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    min_X, max_X : array_like</span>
+<span class="sd">        Lower and upper bounds of each dimension.</span>
+<span class="sd">    nsamples : int</span>
+<span class="sd">        The number of points sampled uniformly within the bounds, divided</span>
+<span class="sd">        among the processes in a parallel run.</span>
+<span class="sd">    rng : int, numpy.random.SeedSequence, numpy.random.Generator or None, optional</span>
+<span class="sd">        Random number generator for the samples; None (default) uses the</span>
+<span class="sd">        global ``numpy.random`` state. In a parallel run every process</span>
+<span class="sd">        draws its own samples from its own generator.</span>
+<span class="sd">    constraint : callable, optional</span>
+<span class="sd">        A function from an array of shape (N, d) to a boolean array of N</span>
+<span class="sd">        elements (True for feasible points). If given, the samples are</span>
+<span class="sd">        feasible points drawn by rejection sampling (on every process for</span>
+<span class="sd">        its own share of the samples).</span>
+<span class="sd">    max_trials_per_point : int, optional</span>
+<span class="sd">        The rejection sampling of N feasible points is given up after</span>
+<span class="sd">        ``max_trials_per_point * N`` draws. Default is the class attribute</span>
+<span class="sd">        of the same name (10000).</span>
+<span class="sd">    """</span>
+
+    <span class="c1">#: Rejection sampling of N feasible points is given up after max_trials_per_point * N samples.</span>
+    <span class="n">max_trials_per_point</span> <span class="o">=</span> <span class="mi">10000</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">min_X</span><span class="p">,</span>
+        <span class="n">max_X</span><span class="p">,</span>
+        <span class="n">nsamples</span><span class="p">,</span>
+        <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">constraint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_trials_per_point</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="n">min_X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">min_X</span><span class="p">)</span>
+        <span class="n">max_X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">max_X</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">min_X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">max_X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"min_X and max_X must be 1-dimensional"</span><span class="p">)</span>
+        <span class="n">min_X</span> <span class="o">=</span> <span class="n">min_X</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">max_X</span> <span class="o">=</span> <span class="n">max_X</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">min_X</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">max_X</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"min_X and max_X must have the same number of dimensions"</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dim</span> <span class="o">=</span> <span class="n">min_X</span><span class="o">.</span><span class="n">size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">min_X</span> <span class="o">=</span> <span class="n">min_X</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_X</span> <span class="o">=</span> <span class="n">max_X</span>
+
+        <span class="k">if</span> <span class="n">nsamples</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"nsamples must be greater than 0"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">nsamples</span> <span class="o">=</span> <span class="n">nsamples</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">constraint</span> <span class="o">=</span> <span class="n">constraint</span>
+        <span class="k">if</span> <span class="n">max_trials_per_point</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">max_trials_per_point</span> <span class="o">=</span> <span class="n">max_trials_per_point</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sample_uniform</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">N</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Draw N points uniformly from the box [min_X, max_X]."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_X</span> <span class="o">+</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_X</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_X</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fn</span><span class="p">,</span> <span class="n">mpicomm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Return the sample with the largest value of ``fn``.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        fn : callable</span>
+<span class="sd">            The function to maximize. Takes a numpy array of shape (dim,) and</span>
+<span class="sd">            returns a score; scores of ``nan`` are ignored while some sample</span>
+<span class="sd">            has a score larger than ``-inf`` (see Returns for the case</span>
+<span class="sd">            without one).</span>
+<span class="sd">        mpicomm : MPI.Comm, optional</span>
+<span class="sd">            MPI communicator; the samples are divided among its processes,</span>
+<span class="sd">            and every process returns the same point. An exception raised by</span>
+<span class="sd">            ``fn`` on some processes is raised on every process.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray or None</span>
+<span class="sd">            The first sample with the largest score, of shape (dim,); in a</span>
+<span class="sd">            parallel run, of the process of the lowest rank among equally good</span>
+<span class="sd">            ones. If no sample has a score larger than ``-inf`` (all scores</span>
+<span class="sd">            are ``nan`` or ``-inf``), the first sample (of the lowest rank</span>
+<span class="sd">            with a sample) is returned and a ``RuntimeWarning`` is issued on</span>
+<span class="sd">            every process. None, on every process, only with a</span>
+<span class="sd">            ``constraint`` for which no process found a feasible sample</span>
+<span class="sd">            within about ``max_trials_per_point`` draws per sample of its</span>
+<span class="sd">            share.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">mpicomm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">mpisize</span> <span class="o">=</span> <span class="n">mpicomm</span><span class="o">.</span><span class="n">Get_size</span><span class="p">()</span>
+            <span class="n">mpirank</span> <span class="o">=</span> <span class="n">mpicomm</span><span class="o">.</span><span class="n">Get_rank</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">mpisize</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="n">mpirank</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="n">nsamples_local</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nsamples</span> <span class="o">//</span> <span class="n">mpisize</span>
+        <span class="k">if</span> <span class="n">mpirank</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">nsamples</span> <span class="o">%</span> <span class="n">mpisize</span><span class="p">:</span>
+            <span class="n">nsamples_local</span> <span class="o">+=</span> <span class="mi">1</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">sample</span><span class="p">():</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">constraint</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">samples</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="n">nlocal</span> <span class="o">=</span> <span class="n">nsamples_local</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="c1"># feasible points are drawn beforehand</span>
+                <span class="n">samples</span> <span class="o">=</span> <span class="n">sample_feasible</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_sample_uniform</span><span class="p">,</span>
+                    <span class="n">nsamples_local</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">constraint</span><span class="p">,</span>
+                    <span class="n">max_trials_per_point</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_trials_per_point</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">nlocal</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">samples</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">nsamples_local</span>
+            <span class="n">result_fx</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+            <span class="n">result_x</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nlocal</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">samples</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample_uniform</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">x</span> <span class="o">=</span> <span class="n">samples</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+                <span class="n">fx</span> <span class="o">=</span> <span class="n">fn</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">fx</span> <span class="o">&gt;</span> <span class="n">result_fx</span><span class="p">:</span>
+                    <span class="n">result_fx</span> <span class="o">=</span> <span class="n">fx</span>
+                    <span class="n">result_x</span> <span class="o">=</span> <span class="n">x</span>
+                <span class="k">elif</span> <span class="n">result_x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="c1"># kept in case no score is larger than -inf</span>
+                    <span class="n">result_x</span> <span class="o">=</span> <span class="n">x</span>
+            <span class="k">return</span> <span class="n">result_fx</span><span class="p">,</span> <span class="n">result_x</span>
+
+        <span class="n">result</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">mpicomm</span> <span class="k">if</span> <span class="n">mpisize</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
+        <span class="n">result_fx</span><span class="p">,</span> <span class="n">result_x</span> <span class="o">=</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">result</span>
+        <span class="k">if</span> <span class="n">mpisize</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="c1"># gathered as objects, so that scores of any type (e.g. float32,</span>
+            <span class="c1"># or integers beyond 2**53) are compared as they are; with the</span>
+            <span class="c1"># scores, whether the process has a sample at all (it may have</span>
+            <span class="c1"># none with a constraint)</span>
+            <span class="n">results_all</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">allgather</span><span class="p">(</span>
+                <span class="n">mpicomm</span><span class="p">,</span> <span class="p">(</span><span class="n">result_fx</span><span class="p">,</span> <span class="n">result_x</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">),</span> <span class="n">error</span>
+            <span class="p">)</span>
+            <span class="n">ranks_with_sample</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">rank</span> <span class="k">for</span> <span class="n">rank</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">mpisize</span><span class="p">)</span> <span class="k">if</span> <span class="n">results_all</span><span class="p">[</span><span class="n">rank</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+            <span class="p">]</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranks_with_sample</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="c1"># the first of equally good processes, like np.argmax; with no</span>
+            <span class="c1"># score larger than -inf anywhere, the first process with a sample</span>
+            <span class="n">best_rank</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">ranks_with_sample</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">rank</span><span class="p">:</span> <span class="n">results_all</span><span class="p">[</span><span class="n">rank</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">result_fx</span> <span class="o">=</span> <span class="n">results_all</span><span class="p">[</span><span class="n">best_rank</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+            <span class="c1"># a process without samples still needs a buffer to receive the</span>
+            <span class="c1"># point</span>
+            <span class="k">if</span> <span class="n">result_x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="c1"># of the type of the samples, as on the sending process</span>
+                <span class="n">result_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">result_type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">min_X</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_X</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span>
+                <span class="p">)</span>
+            <span class="n">mpicomm</span><span class="o">.</span><span class="n">Bcast</span><span class="p">(</span><span class="n">result_x</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">best_rank</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">result_x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># no feasible sample (only with a constraint)</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="n">result_fx</span> <span class="o">==</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">:</span>
+            <span class="c1"># the same on every process, as result_fx is the best of all</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                <span class="s2">"No sample of the acquisition function has a score larger than"</span>
+                <span class="s2">" -inf (all scores are nan or -inf); the first sample is"</span>
+                <span class="s2">" returned."</span><span class="p">,</span>
+                <span class="ne">RuntimeWarning</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">result_x</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2020-, PHYSBO developers.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  
+
+
+
+
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> Read the Docs</span>
+    v: v3.3.0
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl>
+      <dt>Languages</dt>
+      
+        
+        <dd>
+        <strong>
+          <a href="../../../../../../v3.3.0/en/_modules/physbo/search/optimize/random.html">en</a>
+        </strong>
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../../v3.3.0/ja/_modules/physbo/search/optimize/random.html">ja</a>
+        
+        </dd>
+      
+
+      <dt>Branches</dt>
+      
+        
+        <dd>
+        
+          <a href="../../../../../../develop/en/_modules/physbo/search/optimize/random.html">develop</a>
+        
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../../master/en/_modules/physbo/search/optimize/random.html">master</a>
+        
+        </dd>
+      
+
+      <dt>Tags</dt>
+      
+        
+        <dd>
+        <strong>
+        <a href="../../../../../../v3.3.0/en/_modules/physbo/search/optimize/random.html">v3.3.0</a>
+        </strong>
+        </dd>
+      
+
+    </dl>
+  </div>
+</div>
+ <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

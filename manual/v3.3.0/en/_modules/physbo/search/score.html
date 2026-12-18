@@ -1,0 +1,831 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>physbo.search.score &mdash; PHYSBO 3.3.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=edec8d6d" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=3eb8911e"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html">
+            
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../install.html">Basic usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../test_functions.html">Benchmark functions</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../acknowledgement.html">Acknowledgement</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../contact.html">Contact</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">PHYSBO</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">physbo.search.score</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for physbo.search.score</h1><div class="highlight"><pre>
+<span></span><span class="c1"># SPDX-License-Identifier: MPL-2.0</span>
+<span class="c1"># Copyright (C) 2020- The University of Tokyo</span>
+<span class="c1">#</span>
+<span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">scipy.special</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">_mpi</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">attach_rng</span><span class="p">,</span> <span class="n">get_rng</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_num_basis</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..gp.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">FunctionSample</span>
+
+<span class="n">_SQRT_2PI</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_norm_cdf</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Standard normal CDF, as scipy.stats.norm.cdf without its overhead."""</span>
+    <span class="c1"># scipy.stats promotes the input to float64; so does this function</span>
+    <span class="k">return</span> <span class="n">scipy</span><span class="o">.</span><span class="n">special</span><span class="o">.</span><span class="n">ndtr</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_norm_pdf</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Standard normal PDF, as scipy.stats.norm.pdf without its overhead."""</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">_SQRT_2PI</span>
+
+
+<div class="viewcode-block" id="score">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.score">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">training</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Calculate scores (acquisition function) for test data.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mode: str or callable</span>
+<span class="sd">        Kind of score.</span>
+
+<span class="sd">        "EI", "PI", "TS", and "UCB" are available. A callable is called as</span>
+<span class="sd">        ``mode(predictor, training, test)`` and ignores score parameters.</span>
+
+<span class="sd">    predictor: predictor object</span>
+<span class="sd">        Base class is defined in physbo.predictor.</span>
+
+<span class="sd">    training: physbo.variable</span>
+<span class="sd">        Training dataset.</span>
+<span class="sd">        If the predictor is not trained, use this for training.</span>
+
+<span class="sd">    test: physbo.variable</span>
+<span class="sd">        Inputs</span>
+
+<span class="sd">    Other Parameters</span>
+<span class="sd">    ----------------</span>
+<span class="sd">    fmax: float</span>
+<span class="sd">        Max value of mean of posterior probability distribution.</span>
+<span class="sd">        If not set, the maximum value of posterior mean for training is used.</span>
+<span class="sd">        Used only for mode == "EI" and "PI"</span>
+
+<span class="sd">    alpha: float</span>
+<span class="sd">        noise for sampling source (default: 1.0)</span>
+<span class="sd">        Used only for mode == "TS"</span>
+
+<span class="sd">    rng: rng object</span>
+<span class="sd">        random number generator (default: global numpy.random state)</span>
+<span class="sd">        Used only for mode == "TS"; a callable mode draws from its own.</span>
+
+<span class="sd">    ucb_beta: float</span>
+<span class="sd">        Trade-off parameter between exploitation and exploration (default: 1.0).</span>
+<span class="sd">        The score is ``fmean + ucb_beta * fstd``; larger values favor</span>
+<span class="sd">        exploration. Used only for mode == "UCB".</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    score: numpy.ndarray</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    NotImplementedError</span>
+<span class="sd">        If unknown mode is given</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="n">score_fn</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span>
+        <span class="n">mode</span><span class="p">,</span>
+        <span class="n">alpha</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+        <span class="n">ucb_beta</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ucb_beta"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+        <span class="n">rng</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rng"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">mode</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"EI"</span><span class="p">,</span> <span class="s2">"PI"</span><span class="p">):</span>
+        <span class="n">score_fn</span><span class="o">.</span><span class="n">fmax</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fmax"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">score_fn</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="EI">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.EI">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">EI</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">fmax</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Maximum expected improvement.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    predictor: predictor object</span>
+<span class="sd">        Base class is defined in physbo.predictor.</span>
+<span class="sd">    training: physbo.variable</span>
+<span class="sd">        Training dataset.</span>
+<span class="sd">        If the predictor is not trained, use this for training.</span>
+<span class="sd">    test: physbo.variable</span>
+<span class="sd">        Inputs</span>
+<span class="sd">    fmax: float</span>
+<span class="sd">        Max value of posterior probability distribution.</span>
+<span class="sd">        If not set, the maximum value of posterior mean for training is used.</span>
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    score: numpy.ndarray</span>
+<span class="sd">    """</span>
+    <span class="n">fmean</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="n">fcov</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fcov</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="n">fstd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">fcov</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">fmax</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">fmax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">training</span><span class="p">))</span>
+
+    <span class="n">temp1</span> <span class="o">=</span> <span class="n">fmean</span> <span class="o">-</span> <span class="n">fmax</span>
+    <span class="n">temp2</span> <span class="o">=</span> <span class="n">temp1</span> <span class="o">/</span> <span class="n">fstd</span>
+    <span class="n">score</span> <span class="o">=</span> <span class="n">temp1</span> <span class="o">*</span> <span class="n">_norm_cdf</span><span class="p">(</span><span class="n">temp2</span><span class="p">)</span> <span class="o">+</span> <span class="n">fstd</span> <span class="o">*</span> <span class="n">_norm_pdf</span><span class="p">(</span><span class="n">temp2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">score</span></div>
+
+
+
+<div class="viewcode-block" id="PI">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.PI">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">PI</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">fmax</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Maximum probability of improvement.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    predictor: predictor object</span>
+<span class="sd">        Base class is defined in physbo.predictor.</span>
+<span class="sd">    training: physbo.variable</span>
+<span class="sd">        Training dataset.</span>
+<span class="sd">        If the predictor is not trained, use this for training.</span>
+<span class="sd">    test: physbo.variable</span>
+<span class="sd">        Inputs</span>
+<span class="sd">    fmax: float</span>
+<span class="sd">        Max value of posterior probability distribution.</span>
+<span class="sd">        If not set, the maximum value of posterior mean for training is used.</span>
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    score: numpy.ndarray</span>
+<span class="sd">    """</span>
+    <span class="n">fmean</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="n">fcov</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fcov</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="n">fstd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">fcov</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">fmax</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">fmax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">training</span><span class="p">))</span>
+
+    <span class="n">temp</span> <span class="o">=</span> <span class="p">(</span><span class="n">fmean</span> <span class="o">-</span> <span class="n">fmax</span><span class="p">)</span> <span class="o">/</span> <span class="n">fstd</span>
+    <span class="n">score</span> <span class="o">=</span> <span class="n">_norm_cdf</span><span class="p">(</span><span class="n">temp</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">score</span></div>
+
+
+
+<div class="viewcode-block" id="TS">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.TS">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">TS</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Thompson sampling (See Sec. 2.1 in Materials Discovery Volume 4, June 2016, Pages 18-21)</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    predictor: predictor object</span>
+<span class="sd">        Base class is defined in physbo.predictor.</span>
+<span class="sd">    training: physbo.variable</span>
+<span class="sd">        Training dataset.</span>
+<span class="sd">        If the predictor is not trained, use this for training.</span>
+<span class="sd">    test: physbo.variable</span>
+<span class="sd">        Inputs</span>
+<span class="sd">    alpha: float</span>
+<span class="sd">        noise for sampling source</span>
+<span class="sd">        (default: 1.0)</span>
+<span class="sd">    rng: rng object, optional</span>
+<span class="sd">        random number generator (default: global numpy.random state)</span>
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    score: numpy.ndarray</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    Each direct call draws a new sample jointly over the supplied test</span>
+<span class="sd">    points. Discrete MPI policies share BLM weights; GP predictors sample</span>
+<span class="sd">    each rank's candidates locally, ignoring cross-rank correlations.</span>
+<span class="sd">    Continuous policies instead fix one function sample per proposal via</span>
+<span class="sd">    :class:`ThompsonSampling`, including for GP predictors.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_post_sample_params"</span><span class="p">):</span>
+        <span class="n">w_hat</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">draw_post_sample_params</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">evaluate_post_sample</span><span class="p">(</span><span class="n">w_hat</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
+
+    <span class="c1"># no finite sample representation (e.g. GP): sample locally</span>
+    <span class="n">test_X</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">test</span><span class="p">,</span> <span class="s2">"X"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">test_X</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">test_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_samples</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="UCB">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.UCB">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">UCB</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Upper Confidence Bound (UCB).</span>
+
+<span class="sd">    The score is ``fmean + beta * fstd``, where ``fmean`` and ``fstd`` are the</span>
+<span class="sd">    mean and the standard deviation of the posterior predictive distribution.</span>
+<span class="sd">    Since PHYSBO maximizes the objective, larger ``beta`` puts more weight on</span>
+<span class="sd">    exploration (high-variance candidates), while ``beta == 0`` reduces to</span>
+<span class="sd">    greedy exploitation of the posterior mean.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    predictor: predictor object</span>
+<span class="sd">        Base class is defined in physbo.predictor.</span>
+<span class="sd">    training: physbo.variable</span>
+<span class="sd">        Training dataset.</span>
+<span class="sd">        If the predictor is not trained, use this for training.</span>
+<span class="sd">    test: physbo.variable</span>
+<span class="sd">        Inputs</span>
+<span class="sd">    beta: float</span>
+<span class="sd">        Trade-off parameter between exploitation and exploration.</span>
+<span class="sd">        (default: 1.0)</span>
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    score: numpy.ndarray</span>
+<span class="sd">    """</span>
+    <span class="n">fmean</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="n">fcov</span> <span class="o">=</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fcov</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span>
+    <span class="n">fstd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">fcov</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">fmean</span> <span class="o">+</span> <span class="n">beta</span> <span class="o">*</span> <span class="n">fstd</span><span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="ExpectedImprovement">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ExpectedImprovement">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ExpectedImprovement</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Callable acquisition function wrapping :func:`EI`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    fmax : float, optional</span>
+<span class="sd">        Maximum posterior mean; None uses the training data.</span>
+<span class="sd">        Default is None.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    EI : Acquisition function with predictor, training and test arguments.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"EI"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fmax</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fmax</span> <span class="o">=</span> <span class="n">fmax</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return acquisition scores of shape ``(test.X.shape[0],)``."""</span>
+        <span class="k">return</span> <span class="n">EI</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fmax</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="ProbabilityOfImprovement">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ProbabilityOfImprovement">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ProbabilityOfImprovement</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Callable acquisition function wrapping :func:`PI`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    fmax : float, optional</span>
+<span class="sd">        Maximum posterior mean; None uses the training data.</span>
+<span class="sd">        Default is None.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    PI : Acquisition function with predictor, training and test arguments.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"PI"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fmax</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fmax</span> <span class="o">=</span> <span class="n">fmax</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return acquisition scores of shape ``(test.X.shape[0],)``."""</span>
+        <span class="k">return</span> <span class="n">PI</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fmax</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="ThompsonSampling">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ThompsonSampling">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ThompsonSampling</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Callable acquisition function wrapping :func:`TS`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    alpha : float, optional</span>
+<span class="sd">        Scaling parameter for posterior sampling.</span>
+<span class="sd">        Default is 1.0.</span>
+<span class="sd">    rng : rng object, optional</span>
+<span class="sd">        Random number generator for the posterior sample; None (default)</span>
+<span class="sd">        draws from the global ``numpy.random`` state. An instance given</span>
+<span class="sd">        to a policy without a generator of its own borrows the policy's</span>
+<span class="sd">        (see :func:`physbo._rng.attach_rng`).</span>
+<span class="sd">    num_basis : int, optional</span>
+<span class="sd">        Positive number of random features for GP function samples,</span>
+<span class="sd">        default 1000. Boolean values are rejected. This does not replace</span>
+<span class="sd">        the GP with a BLM (unlike the policy's num_rand_basis).</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    Direct calls draw a new posterior sample. Continuous range policies</span>
+<span class="sd">    fix one sample per proposal, including one per virtual-observation</span>
+<span class="sd">    model. BLM uses posterior weights; GP approximates the prior sample</span>
+<span class="sd">    with random features and conditions it using the exact kernel.</span>
+<span class="sd">    GP kernels must support ``rand_expans``; otherwise sampling raises</span>
+<span class="sd">    ValueError. Custom kernels must satisfy the random-feature covariance</span>
+<span class="sd">    contract of ``draw_function_sample``. User callables are not fixed.</span>
+<span class="sd">    Discrete policies retain their existing sampling behavior.</span>
+<span class="sd">    Overriding ``__call__`` in a subclass does not affect proposals in</span>
+<span class="sd">    range policies. Override ``draw_function`` or ``with_sample`` to</span>
+<span class="sd">    customize that behavior.</span>
+
+<span class="sd">    Fixed samples are local to a proposal and are not checkpointed.</span>
+<span class="sd">    Supply the same score settings on resume; an explicitly supplied</span>
+<span class="sd">    generator's state and num_basis are not saved by policy checkpoints.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    TS : Acquisition function with predictor, training and test arguments.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"TS"</span>
+    <span class="n">num_basis</span> <span class="o">=</span> <span class="mi">1000</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_basis</span><span class="o">=</span><span class="mi">1000</span><span class="p">):</span>
+        <span class="n">validate_num_basis</span><span class="p">(</span><span class="n">num_basis</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_basis</span> <span class="o">=</span> <span class="n">num_basis</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="o">=</span> <span class="n">get_rng</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return acquisition scores of shape ``(test.X.shape[0],)``."""</span>
+        <span class="k">return</span> <span class="n">TS</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
+
+<div class="viewcode-block" id="ThompsonSampling.draw">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ThompsonSampling.draw">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Draw the posterior sample to be shared between the processes.</span>
+
+<span class="sd">        Returns the sample of a predictor with a finite-dimensional</span>
+<span class="sd">        representation of the posterior (the BLM predictor), or None for</span>
+<span class="sd">        a predictor without one (the GP predictor), which then samples</span>
+<span class="sd">        in each call.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_post_sample_params"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">draw_post_sample_params</span><span class="p">(</span>
+            <span class="n">training</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ThompsonSampling.draw_function">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ThompsonSampling.draw_function">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">draw_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Draw a posterior function sample for continuous optimization.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        predictor : predictor object</span>
+<span class="sd">            BLM or a predictor supporting function samples.</span>
+<span class="sd">        training : physbo.Variable</span>
+<span class="sd">            Training data.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        object</span>
+<span class="sd">            Opaque GP function sample or BLM weight vector.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the predictor cannot draw a function sample.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_post_sample_params"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">draw</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_function_sample"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">draw_function_sample</span><span class="p">(</span>
+                <span class="n">training</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_basis</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
+            <span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"predictor cannot draw a posterior function sample"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ThompsonSampling.with_sample">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.ThompsonSampling.with_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">with_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return a deterministic score for a posterior sample.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        sample : object or None</span>
+<span class="sd">            GP function sample or BLM weights from draw_function or draw.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        callable</span>
+<span class="sd">            Score with values of shape (ntest,), or self for None.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">sample</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span>
+        <span class="k">return</span> <span class="n">_SampledThompsonSampling</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span></div>
+</div>
+
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_SampledThompsonSampling</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Thompson sampling evaluating a given posterior sample (deterministic)."""</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"TS"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample</span> <span class="o">=</span> <span class="n">sample</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+        <span class="c1"># Method presence cannot distinguish weights from GP samples when</span>
+        <span class="c1"># a custom predictor implements both sampling APIs.</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">,</span> <span class="n">FunctionSample</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">evaluate_function_sample</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">evaluate_post_sample</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="share_sample">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.share_sample">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">share_sample</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">comm</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The score evaluating one posterior sample on every process.</span>
+
+<span class="sd">    For a :class:`ThompsonSampling` instance in a parallel run (``comm``</span>
+<span class="sd">    given), the sample is drawn on rank 0 from its generator, broadcast,</span>
+<span class="sd">    and the returned score evaluates it on every process. Any other</span>
+<span class="sd">    ``mode``, or ``comm`` None, is returned unchanged. A collective</span>
+<span class="sd">    operation when ``comm`` is given; an exception raised while drawing</span>
+<span class="sd">    is raised on every process (see :mod:`physbo._mpi`).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">ThompsonSampling</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mode</span>
+    <span class="k">if</span> <span class="n">comm</span><span class="o">.</span><span class="n">Get_rank</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">sample</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">mode</span><span class="o">.</span><span class="n">draw</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">sample</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">mode</span><span class="o">.</span><span class="n">with_sample</span><span class="p">(</span><span class="n">_mpi</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="share_samples">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.share_samples">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">share_samples</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">models</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">comm</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The posterior samples of ``K`` models, drawn on rank 0 and broadcast.</span>
+
+<span class="sd">    ``models(k)`` returns the predictor and the training data of the</span>
+<span class="sd">    ``k``-th model (the same on every process). For a</span>
+<span class="sd">    :class:`ThompsonSampling` instance in a parallel run whose</span>
+<span class="sd">    ``predictor`` has a finite-dimensional posterior representation, the</span>
+<span class="sd">    returned list holds one sample per model, for</span>
+<span class="sd">    :meth:`ThompsonSampling.with_sample`; otherwise None is returned, and</span>
+<span class="sd">    the score draws in each call. A collective operation when it draws.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">comm</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">ThompsonSampling</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="s2">"draw_post_sample_params"</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span><span class="o">.</span><span class="n">Get_rank</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">samples</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span>
+            <span class="n">comm</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="p">[</span><span class="n">mode</span><span class="o">.</span><span class="n">draw</span><span class="p">(</span><span class="o">*</span><span class="n">models</span><span class="p">(</span><span class="n">k</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K</span><span class="p">)]</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">samples</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">samples</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draw_function</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">):</span>
+    <span class="n">sample</span> <span class="o">=</span> <span class="n">mode</span><span class="o">.</span><span class="n">draw_function</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sample</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Thompson sampling requires a fixed function sample; got None"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sample</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fix_sample</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Fix one function sample for a continuous proposal.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mode : callable</span>
+<span class="sd">        Only ThompsonSampling instances (including subclasses) are fixed.</span>
+<span class="sd">    predictor : predictor object</span>
+<span class="sd">        Predictor of the proposal model.</span>
+<span class="sd">    training : physbo.Variable</span>
+<span class="sd">        Training data of the proposal model.</span>
+<span class="sd">    comm : MPI.Comm or None</span>
+<span class="sd">        Communicator. Rank 0 draws and broadcasts the sample and errors.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    callable</span>
+<span class="sd">        Score evaluating the fixed sample, or the unchanged mode.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">ThompsonSampling</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mode</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">comm</span><span class="o">.</span><span class="n">Get_rank</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">sample</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span>
+            <span class="n">comm</span><span class="p">,</span> <span class="n">_draw_function</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">sample</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">sample</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">mode</span><span class="o">.</span><span class="n">with_sample</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fix_samples</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">models</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Draw one fixed function sample per virtual-observation model.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mode : callable</span>
+<span class="sd">        Only ThompsonSampling instances (including subclasses) are sampled.</span>
+<span class="sd">    models : callable</span>
+<span class="sd">        ``models(k)`` returns predictor and training data for model k.</span>
+<span class="sd">    K : int</span>
+<span class="sd">        Number of models.</span>
+<span class="sd">    comm : MPI.Comm or None</span>
+<span class="sd">        Communicator. Rank 0 draws and broadcasts samples and errors.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list or None</span>
+<span class="sd">        K opaque samples, or None for other acquisition functions.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">ThompsonSampling</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">comm</span><span class="o">.</span><span class="n">Get_rank</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">samples</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span>
+            <span class="n">comm</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="p">[</span><span class="n">_draw_function</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="o">*</span><span class="n">models</span><span class="p">(</span><span class="n">k</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K</span><span class="p">)]</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">samples</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">samples</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">samples</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">samples</span>
+
+
+<div class="viewcode-block" id="UpperConfidenceBound">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.UpperConfidenceBound">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UpperConfidenceBound</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Callable acquisition function wrapping :func:`UCB`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    beta : float, optional</span>
+<span class="sd">        Weight of the posterior standard deviation.</span>
+<span class="sd">        Default is 1.0.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    UCB : Acquisition function with predictor, training and test arguments.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"UCB"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">beta</span> <span class="o">=</span> <span class="n">beta</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return acquisition scores of shape ``(test.X.shape[0],)``."""</span>
+        <span class="k">return</span> <span class="n">UCB</span><span class="p">(</span><span class="n">predictor</span><span class="p">,</span> <span class="n">training</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="resolve">
+<a class="viewcode-back" href="../../../api/physbo.search.score.html#physbo.search.score.resolve">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">ucb_beta</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Resolve a score name or return a callable unchanged.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    score : str or callable</span>
+<span class="sd">        "EI", "PI", "TS", "UCB", or a callable accepting predictor, training</span>
+<span class="sd">        and test as positional arguments.</span>
+<span class="sd">    alpha : float, optional</span>
+<span class="sd">        Posterior sampling scale for "TS". Default is 1.0.</span>
+<span class="sd">    ucb_beta : float, optional</span>
+<span class="sd">        Exploration weight for "UCB". Default is 1.0.</span>
+<span class="sd">    rng : rng object, optional</span>
+<span class="sd">        Random number generator for "TS". A callable that holds a</span>
+<span class="sd">        generator in an ``rng`` attribute and was not given one of its</span>
+<span class="sd">        own (the built-in :class:`ThompsonSampling`) is attached to it</span>
+<span class="sd">        (see :func:`physbo._rng.attach_rng`). Default is None, the global</span>
+<span class="sd">        ``numpy.random`` state.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    callable</span>
+<span class="sd">        Acquisition function. Existing callables are returned unchanged.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    NotImplementedError</span>
+<span class="sd">        If the score name is unknown.</span>
+<span class="sd">    TypeError</span>
+<span class="sd">        If score is a class rather than an instance, or is neither a string</span>
+<span class="sd">        nor a callable.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"score must be an instance, not a class. Pass </span><span class="si">{</span><span class="n">score</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">() instead."</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">score</span> <span class="o">==</span> <span class="s2">"EI"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ExpectedImprovement</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">score</span> <span class="o">==</span> <span class="s2">"PI"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ProbabilityOfImprovement</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">score</span> <span class="o">==</span> <span class="s2">"TS"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ThompsonSampling</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">score</span> <span class="o">==</span> <span class="s2">"UCB"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">UpperConfidenceBound</span><span class="p">(</span><span class="n">beta</span><span class="o">=</span><span class="n">ucb_beta</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"ERROR: mode must be EI, PI, TS or UCB."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">score</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">attach_rng</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">score</span>
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"score must be a string or callable."</span><span class="p">)</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2020-, PHYSBO developers.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  
+
+
+
+
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> Read the Docs</span>
+    v: v3.3.0
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl>
+      <dt>Languages</dt>
+      
+        
+        <dd>
+        <strong>
+          <a href="../../../../../v3.3.0/en/_modules/physbo/search/score.html">en</a>
+        </strong>
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../v3.3.0/ja/_modules/physbo/search/score.html">ja</a>
+        
+        </dd>
+      
+
+      <dt>Branches</dt>
+      
+        
+        <dd>
+        
+          <a href="../../../../../develop/en/_modules/physbo/search/score.html">develop</a>
+        
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../master/en/_modules/physbo/search/score.html">master</a>
+        
+        </dd>
+      
+
+      <dt>Tags</dt>
+      
+        
+        <dd>
+        <strong>
+        <a href="../../../../../v3.3.0/en/_modules/physbo/search/score.html">v3.3.0</a>
+        </strong>
+        </dd>
+      
+
+    </dl>
+  </div>
+</div>
+ <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,974 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>physbo.search.pareto &mdash; PHYSBO 3.3.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=edec8d6d" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=3eb8911e"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html">
+            
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../install.html">Basic usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../test_functions.html">Benchmark functions</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../acknowledgement.html">Acknowledgement</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../contact.html">Contact</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">PHYSBO</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">physbo.search.pareto</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for physbo.search.pareto</h1><div class="highlight"><pre>
+<span></span><span class="c1"># SPDX-License-Identifier: MPL-2.0</span>
+<span class="c1"># Copyright (C) 2020- The University of Tokyo</span>
+<span class="c1">#</span>
+<span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+
+
+<div class="viewcode-block" id="Rectangles">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Rectangles">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Rectangles</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_dim</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Initilize a set of hyper-rectangle.</span>
+
+<span class="sd">        :param n_dim: dimension of rectangles</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_dim</span> <span class="o">=</span> <span class="n">n_dim</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_dim</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_dim</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Rectangles.add">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Rectangles.add">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Add new rectangles.</span>
+
+<span class="sd">        :param lb: lower bounds of rectangles</span>
+<span class="sd">        :param ub: upper bounds of rectangles</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">lb</span><span class="p">,</span> <span class="n">lb</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">ub</span><span class="p">,</span> <span class="n">ub</span><span class="p">]</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="dominate">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.dominate">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">dominate</span><span class="p">(</span><span class="n">t1</span><span class="p">,</span> <span class="n">t2</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""domination rule for maximization problem"""</span>
+    <span class="c1"># coerce to ndarray: plain lists would be compared lexicographically</span>
+    <span class="n">t1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t1</span><span class="p">)</span>
+    <span class="n">t2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">t1</span> <span class="o">&gt;=</span> <span class="n">t2</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">t1</span> <span class="o">&gt;</span> <span class="n">t2</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_non_dominated_mask</span><span class="p">(</span><span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Mask of the points of t not dominated by any other point (maximization).</span>
+
+<span class="sd">    The points are visited in descending lexicographic order.  The first</span>
+<span class="sd">    remaining point cannot be dominated by any later point, so it is</span>
+<span class="sd">    non-dominated; the points it dominates are removed at once.  This costs</span>
+<span class="sd">    O(N * front_size * n_obj) vectorized operations.</span>
+<span class="sd">    """</span>
+    <span class="n">N</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="c1"># np.lexsort uses the last key as the primary one</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">T</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">order</span><span class="p">]</span>
+    <span class="n">rest_idx</span> <span class="o">=</span> <span class="n">order</span>
+    <span class="k">while</span> <span class="n">rest_idx</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">mask</span><span class="p">[</span><span class="n">rest_idx</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">others</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+        <span class="n">dominated</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">others</span> <span class="o">&lt;=</span> <span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">others</span> <span class="o">&lt;</span> <span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">others</span><span class="p">[</span><span class="o">~</span><span class="n">dominated</span><span class="p">]</span>
+        <span class="n">rest_idx</span> <span class="o">=</span> <span class="n">rest_idx</span><span class="p">[</span><span class="mi">1</span><span class="p">:][</span><span class="o">~</span><span class="n">dominated</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">mask</span>
+
+
+<span class="c1"># target number of elements of the (block, front_size, n_obj) temporaries;</span>
+<span class="c1"># a block holds at least one new point</span>
+<span class="n">_CROSS_DOMINANCE_BLOCK_ELEMENTS</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span>
+
+<span class="c1"># initial number of rows of the arrays of Pareto._local_upper_bounds; the</span>
+<span class="c1"># arrays double when they are full</span>
+<span class="n">_LOCAL_UPPER_BOUNDS_ROWS</span> <span class="o">=</span> <span class="mi">1024</span>
+
+
+<span class="c1"># The box decomposition of a front with _BOX_SLAB_MIN_OBJECTIVES or more</span>
+<span class="c1"># objectives is made of _BOX_SLABS slabs along the last objective (see</span>
+<span class="c1"># Pareto.__divide_box_decomposition).  The slabs are a heuristic: they take</span>
+<span class="c1"># less time and, for most fronts, give fewer cells, but how much depends on</span>
+<span class="c1"># the front.  With 3 or 4 objectives they save neither.  With 5 they save a</span>
+<span class="c1"># few percent of the cells at best and cost about 20% when the last</span>
+<span class="c1"># objective follows another one, so they start at 6; such a last objective</span>
+<span class="c1"># still costs about 15% of the cells there.  The number of slabs is not</span>
+<span class="c1"># critical: 2 to 4 give similar numbers of cells, many give more.</span>
+<span class="n">_BOX_SLABS</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="n">_BOX_SLAB_MIN_OBJECTIVES</span> <span class="o">=</span> <span class="mi">6</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cross_dominance</span><span class="p">(</span><span class="n">front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Masks of the points of front not dominated by any point of t, and of the</span>
+<span class="sd">    points of t not dominated by any point of front (maximization).</span>
+<span class="sd">    """</span>
+    <span class="n">keep_front</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="n">keep_new</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">keep_front</span><span class="p">,</span> <span class="n">keep_new</span>
+    <span class="n">block</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">_CROSS_DOMINANCE_BLOCK_ELEMENTS</span> <span class="o">//</span> <span class="n">front</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">block</span><span class="p">):</span>
+        <span class="n">stop</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="n">block</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="c1"># compared directly: the difference of the values may overflow</span>
+        <span class="n">ge</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">&gt;=</span> <span class="n">front</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+        <span class="n">le</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">&lt;=</span> <span class="n">front</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+        <span class="c1"># new point dominates front point: all(ge) and any(t &gt; front)</span>
+        <span class="n">dominates</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">ge</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">le</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">dominated</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">le</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">ge</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">keep_front</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">dominates</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">keep_new</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">]</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">dominated</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">keep_front</span><span class="p">,</span> <span class="n">keep_new</span>
+
+
+<div class="viewcode-block" id="Pareto">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Pareto</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_objectives</span><span class="p">,</span> <span class="n">dom_rule</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span> <span class="o">=</span> <span class="n">num_objectives</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front_num</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_compared</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dom_rule</span> <span class="o">=</span> <span class="n">dom_rule</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front_updated</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dom_rule</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dom_rule</span> <span class="o">=</span> <span class="n">dominate</span>
+
+        <span class="c1"># self.cells = Rectangles(num_objectives, int)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cells</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="c1"># the reference points last estimated from the front; a reference</span>
+        <span class="c1"># point is treated as estimated while it is this very object</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_estimated_reference_min</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_estimated_reference_max</span> <span class="o">=</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="Pareto.update_front">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.update_front">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">update_front</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__update_front_new</span><span class="p">(</span><span class="n">t</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__update_front_new</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Update the non-dominated set of points.</span>
+
+<span class="sd">        Pareto set is sorted on the first objective in ascending order; on</span>
+<span class="sd">        ties, the points of the current front come first and then the new</span>
+<span class="sd">        points in the order of the rows of t.  front_updated tells whether</span>
+<span class="sd">        any of the new points joined the front.</span>
+<span class="sd">        """</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">t</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+        <span class="k">assert</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span>
+        <span class="n">N</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="n">indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_compared</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N</span><span class="p">)</span>
+
+        <span class="c1"># failed observations (any non-finite objective) never join the</span>
+        <span class="c1"># front; they are skipped here while their indices are still</span>
+        <span class="c1"># consumed so that front_num keeps referring to the rows of t</span>
+        <span class="n">valid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">valid</span><span class="p">):</span>
+            <span class="n">t</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">valid</span><span class="p">]</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="n">indices</span><span class="p">[</span><span class="n">valid</span><span class="p">]</span>
+
+        <span class="c1"># non-dominated points among the new points</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">_non_dominated_mask</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="n">indices</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+
+        <span class="c1"># remove the points of the current front dominated by a new point and</span>
+        <span class="c1"># the new points dominated by a point of the current front</span>
+        <span class="n">keep_front</span><span class="p">,</span> <span class="n">keep_new</span> <span class="o">=</span> <span class="n">_cross_dominance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+        <span class="c1"># the front is updated if any of the new points joins it; a point of</span>
+        <span class="c1"># the current front can be removed only by a new point that joins</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front_updated</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">keep_new</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_compared</span> <span class="o">+=</span> <span class="n">N</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">front_updated</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="c1"># sorted on the first objective in ascending order; ties keep the</span>
+        <span class="c1"># current front first and then the order of the rows of t</span>
+        <span class="n">all_t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[</span><span class="n">keep_front</span><span class="p">],</span> <span class="n">t</span><span class="p">[</span><span class="n">keep_new</span><span class="p">]]</span>
+        <span class="n">all_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">front_num</span><span class="p">[</span><span class="n">keep_front</span><span class="p">],</span> <span class="n">indices</span><span class="p">[</span><span class="n">keep_new</span><span class="p">]]</span>
+        <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">all_t</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">=</span> <span class="n">all_t</span><span class="p">[</span><span class="n">sorted_idx</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front_num</span> <span class="o">=</span> <span class="n">all_indices</span><span class="p">[</span><span class="n">sorted_idx</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cells</span> <span class="o">=</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="Pareto.rebuild_front">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.rebuild_front">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">rebuild_front</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">terminal_num_run</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Recompute the non-dominated set of points from the observations.</span>
+
+<span class="sd">        The front is updated in the same order as the observations were</span>
+<span class="sd">        written. The reference points are kept unless they are not finite.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        t: numpy.ndarray</span>
+<span class="sd">            N x num_objectives dimensional array. All the observations.</span>
+<span class="sd">        terminal_num_run: numpy.ndarray</span>
+<span class="sd">            The number of the observations at the end of each run.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front_num</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_compared</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">front_updated</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cells</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="n">st</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">en</span> <span class="ow">in</span> <span class="n">terminal_num_run</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">update_front</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">st</span><span class="p">:</span><span class="n">en</span><span class="p">])</span>
+            <span class="n">st</span> <span class="o">=</span> <span class="n">en</span>
+
+        <span class="c1"># reference points estimated from a front with failed observations</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__update_front_old</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Update the non-dominated set of points.</span>
+
+<span class="sd">        Pareto set is sorted on the first objective in ascending order.</span>
+<span class="sd">        """</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">tt</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">tt</span> <span class="o">=</span> <span class="n">t</span>
+
+        <span class="k">assert</span> <span class="n">tt</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span>
+
+        <span class="n">front_updated</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">tt</span><span class="p">)):</span>
+            <span class="n">point</span> <span class="o">=</span> <span class="n">tt</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+            <span class="n">is_front</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">)):</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dom_rule</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">point</span><span class="p">):</span>
+                    <span class="n">is_front</span> <span class="o">=</span> <span class="kc">False</span>
+                    <span class="k">break</span>
+
+            <span class="k">if</span> <span class="n">is_front</span><span class="p">:</span>
+                <span class="n">front_updated</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">dom_filter</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">),</span> <span class="kc">True</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">)):</span>
+                    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dom_rule</span><span class="p">(</span><span class="n">point</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[</span><span class="n">i</span><span class="p">]):</span>
+                        <span class="n">dom_filter</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+
+                <span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[</span><span class="n">dom_filter</span><span class="p">],</span> <span class="n">point</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:]]</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">front_num</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">front_num</span><span class="p">[</span><span class="n">dom_filter</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_compared</span><span class="p">]</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">num_compared</span> <span class="o">+=</span> <span class="mi">1</span>
+
+        <span class="k">if</span> <span class="n">front_updated</span><span class="p">:</span>
+            <span class="n">sorted_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">argsort</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[</span><span class="n">sorted_idx</span><span class="p">,</span> <span class="p">:]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">front_num</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front_num</span><span class="p">[</span><span class="n">sorted_idx</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cells</span> <span class="o">=</span> <span class="kc">None</span> <span class="c1"># clear cells -- need to update cells before using them</span>
+            <span class="c1"># self.divide_non_dominated_region()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">front_updated</span> <span class="o">=</span> <span class="n">front_updated</span>
+
+<div class="viewcode-block" id="Pareto.export_front">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.export_front">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">export_front</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">front_num</span></div>
+
+
+<div class="viewcode-block" id="Pareto.set_reference_min">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.set_reference_min">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_reference_min</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reference_min</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Set the lower reference point.</span>
+
+<span class="sd">        Without an argument, it is estimated from the current front as</span>
+<span class="sd">        front_min - 2 w / n, with w the width of the front in each objective</span>
+<span class="sd">        (an objective in which the front has no extent takes the largest</span>
+<span class="sd">        width of the others, or 1) and n the number of points of the front;</span>
+<span class="sd">        prepare_reference_points estimates it again when the front no longer</span>
+<span class="sd">        lies above it.  A given reference point is kept as it is.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">reference_min</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># estimate reference min point</span>
+            <span class="n">front_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_front_width</span><span class="p">()</span>
+            <span class="n">reference_min</span> <span class="o">=</span> <span class="n">front_min</span> <span class="o">-</span> <span class="n">w</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_estimated_reference_min</span> <span class="o">=</span> <span class="n">reference_min</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_estimated_reference_min</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span> <span class="o">=</span> <span class="n">reference_min</span></div>
+
+
+<div class="viewcode-block" id="Pareto.set_reference_max">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.set_reference_max">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_reference_max</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reference_max</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Set the upper reference point.</span>
+
+<span class="sd">        Without an argument, it is estimated from the current front as</span>
+<span class="sd">        front_max + 100 w, with w as for set_reference_min;</span>
+<span class="sd">        prepare_reference_points estimates it again when the front no longer</span>
+<span class="sd">        lies below it.  A given reference point is kept as it is.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">reference_max</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># estimate reference max point</span>
+            <span class="n">front_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_front_width</span><span class="p">()</span>
+            <span class="n">reference_max</span> <span class="o">=</span> <span class="n">front_max</span> <span class="o">+</span> <span class="n">w</span> <span class="o">*</span> <span class="mi">100</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_estimated_reference_max</span> <span class="o">=</span> <span class="n">reference_max</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_estimated_reference_max</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span> <span class="o">=</span> <span class="n">reference_max</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_front_width</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Width of the front in each objective, for estimating the reference</span>
+<span class="sd">        points.</span>
+
+<span class="sd">        An objective in which the front has no extent (all its points share</span>
+<span class="sd">        the value, e.g. a front of a single point) would give reference</span>
+<span class="sd">        points of zero width there, and EHVI would vanish for every</span>
+<span class="sd">        candidate; it gets the largest width of the other objectives, or 1</span>
+<span class="sd">        when the front has no extent at all.  (For values so large that the</span>
+<span class="sd">        resulting offsets are below their resolution, a reference point may</span>
+<span class="sd">        still round to the front; such objectives need given reference</span>
+<span class="sd">        points.)</span>
+<span class="sd">        """</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">w</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">w</span>
+        <span class="n">fill</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">w</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="mf">1.0</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">w</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">fill</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Pareto.prepare_reference_points">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.prepare_reference_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">prepare_reference_points</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">upper</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Make the reference points valid for the current front.</span>
+
+<span class="sd">        EHVI needs the front between reference_min and reference_max, and</span>
+<span class="sd">        HVPI needs it above reference_min.  A reference point that is not</span>
+<span class="sd">        set is estimated from the front.  An estimated reference point that</span>
+<span class="sd">        the front has grown beyond is estimated again; a reference point set</span>
+<span class="sd">        by the user is kept, with a warning.  The warning is always issued</span>
+<span class="sd">        from this module, whichever function calls this method, so that</span>
+<span class="sd">        warning filters treat all calls alike (and all processes of a</span>
+<span class="sd">        parallel run alike).</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        upper: bool</span>
+<span class="sd">            Whether reference_max is needed as well.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">set_reference_min</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_front_beyond</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="c1"># getattr: objects pickled by older versions lack the attribute</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference_min</span> <span class="ow">is</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_estimated_reference_min"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">set_reference_min</span><span class="p">()</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                    <span class="s2">"the Pareto front is not above reference_min; "</span>
+                    <span class="s2">"the hypervolume-based scores are not reliable"</span><span class="p">,</span>
+                    <span class="ne">RuntimeWarning</span><span class="p">,</span>
+                <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">upper</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">set_reference_max</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_front_beyond</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference_max</span> <span class="ow">is</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_estimated_reference_max"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">set_reference_max</span><span class="p">()</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                    <span class="s2">"the Pareto front is not below reference_max; "</span>
+                    <span class="s2">"EHVI is not reliable"</span><span class="p">,</span>
+                    <span class="ne">RuntimeWarning</span><span class="p">,</span>
+                <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_front_beyond</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">lower</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Whether a point of the front lies beyond the reference point."""</span>
+        <span class="n">reference</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">lower</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">&lt;</span> <span class="n">reference</span><span class="p">))</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">&gt;</span> <span class="n">reference</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Pareto.volume_in_dominance">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.volume_in_dominance">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">volume_in_dominance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref_min</span><span class="p">,</span> <span class="n">ref_max</span><span class="p">,</span> <span class="n">dominance_ratio</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cells</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">divide_non_dominated_region</span><span class="p">()</span>
+        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="p">,</span> <span class="n">Rectangles</span><span class="p">)</span> <span class="c1"># for type checking</span>
+
+        <span class="n">ref_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">ref_min</span><span class="p">)</span>
+        <span class="n">ref_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">ref_max</span><span class="p">)</span>
+        <span class="n">v_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">ref_max</span> <span class="o">-</span> <span class="n">ref_min</span><span class="p">)</span>
+
+        <span class="n">front</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[[</span><span class="n">ref_min</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="p">[</span><span class="n">ref_max</span><span class="p">]]</span>
+        <span class="n">ax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">)</span>
+        <span class="n">lb</span> <span class="o">=</span> <span class="n">front</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">lb</span><span class="p">,</span> <span class="n">ax</span><span class="p">]</span>
+        <span class="n">ub</span> <span class="o">=</span> <span class="n">front</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">ub</span><span class="p">,</span> <span class="n">ax</span><span class="p">]</span>
+
+        <span class="n">v_non_dom</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">ub</span> <span class="o">-</span> <span class="n">lb</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="n">dominance_ratio</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">v_all</span> <span class="o">-</span> <span class="n">v_non_dom</span><span class="p">)</span> <span class="o">/</span> <span class="n">v_all</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">v_all</span> <span class="o">-</span> <span class="n">v_non_dom</span></div>
+
+
+<div class="viewcode-block" id="Pareto.divide_non_dominated_region">
+<a class="viewcode-back" href="../../../api/physbo.search.pareto.html#physbo.search.pareto.Pareto.divide_non_dominated_region">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">divide_non_dominated_region</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">force_binary_search</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"auto"</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Partition the region not dominated by the front into disjoint</span>
+<span class="sd">        hyper-rectangles, stored in ``self.cells`` as index bounds into</span>
+<span class="sd">        ``[reference_min; front; reference_max]``.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        force_binary_search: bool</span>
+<span class="sd">            Same as ``method="binary_search"``.</span>
+<span class="sd">        debug: bool</span>
+<span class="sd">            Print timings of the binary search.</span>
+<span class="sd">        method: str</span>
+<span class="sd">            ``"auto"`` (default): vertical strips for 2 objectives, ``"box"``</span>
+<span class="sd">            otherwise.</span>
+<span class="sd">            ``"box"``: the box decomposition of Lacour, Klamroth and Fonseca</span>
+<span class="sd">            (2017), built from local upper bounds as in BoTorch's</span>
+<span class="sd">            ``FastNondominatedPartitioning``.  Far fewer cells than the binary</span>
+<span class="sd">            search for 3 or more objectives (4 objectives, 150 front points:</span>
+<span class="sd">            about 1,600 instead of 2.7 million).  For 6 or more objectives</span>
+<span class="sd">            the region is cut into slabs along the last objective, and each</span>
+<span class="sd">            slab is decomposed in this way.</span>
+<span class="sd">            ``"binary_search"``: recursive bisection of the bounding box.</span>
+
+<span class="sd">        All methods cover the same region, so EHVI, HVPI and</span>
+<span class="sd">        ``volume_in_dominance`` agree up to rounding.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">force_binary_search</span><span class="p">:</span>
+            <span class="n">method</span> <span class="o">=</span> <span class="s2">"binary_search"</span>
+        <span class="k">if</span> <span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"box"</span><span class="p">,</span> <span class="s2">"binary_search"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"unknown method </span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2"> (use 'auto', 'box' or 'binary_search')"</span>
+            <span class="p">)</span>
+        <span class="c1"># clear rectangles</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cells</span> <span class="o">=</span> <span class="n">Rectangles</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"binary_search"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__divide_using_binary_search</span><span class="p">(</span><span class="n">debug</span><span class="o">=</span><span class="n">debug</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__divide_2d</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__divide_box_decomposition</span><span class="p">()</span></div>
+
+
+    <span class="c1"># --- Box decomposition from local upper bounds ---------------------------</span>
+    <span class="c1">#</span>
+    <span class="c1"># Lacour, Klamroth &amp; Fonseca, "A box decomposition algorithm to compute the</span>
+    <span class="c1"># hypervolume indicator", Computers &amp; Operations Research 79 (2017)</span>
+    <span class="c1"># 347-360.  Algorithm 1 maintains, for a minimization problem, the local</span>
+    <span class="c1"># upper bounds U of the search region and for each u in U its defining</span>
+    <span class="c1"># points z^j(u) (one per objective).  Following BoTorch's</span>
+    <span class="c1"># FastNondominatedPartitioning (MIT licence), the region not dominated by</span>
+    <span class="c1"># the front of a maximization problem is decomposed in two passes:</span>
+    <span class="c1">#   1. Algorithm 1 on the negated front gives local upper bounds U; -U are</span>
+    <span class="c1">#      the local lower bounds of the maximization problem.</span>
+    <span class="c1">#   2. Algorithm 1 again, with -U as the points of a minimization problem</span>
+    <span class="c1">#      whose reference point is +inf; Eq. (2) of the paper turns its local</span>
+    <span class="c1">#      upper bounds and defining points into disjoint boxes that tile the</span>
+    <span class="c1">#      region not dominated by the front above reference_min.</span>
+    <span class="c1"># Every box coordinate is a coordinate of the front, of reference_min or</span>
+    <span class="c1"># +inf (mapped to reference_max), so the boxes are stored as index bounds.</span>
+    <span class="c1">#</span>
+    <span class="c1"># For _BOX_SLAB_MIN_OBJECTIVES or more objectives, the region is first cut</span>
+    <span class="c1"># into _BOX_SLABS slabs a &lt;= y &lt; b along the last objective, at values of</span>
+    <span class="c1"># the front.  In a slab, the points with that objective &lt;= a dominate</span>
+    <span class="c1"># nothing, and the others dominate the same part of the slab with that</span>
+    <span class="c1"># objective lowered to b.  Each slab is thus the decomposition of a</span>
+    <span class="c1"># smaller front, cut to the slab.  The cost of Algorithm 1 grows faster</span>
+    <span class="c1"># than the number of its bounds, so the slabs take less time in total;</span>
+    <span class="c1"># for most fronts they also give fewer boxes (see _BOX_SLABS).</span>
+    <span class="c1">#</span>
+    <span class="c1"># _local_upper_bounds and the conversion by Eq. (2) in _box_cells are</span>
+    <span class="c1"># adapted from BoTorch</span>
+    <span class="c1"># (botorch/utils/multi_objective/box_decompositions/utils.py:</span>
+    <span class="c1"># compute_local_upper_bounds and get_partition_bounds), which is</span>
+    <span class="c1"># distributed under the following licence:</span>
+    <span class="c1">#</span>
+    <span class="c1">#   MIT License</span>
+    <span class="c1">#</span>
+    <span class="c1">#   Copyright (c) Meta Platforms, Inc. and affiliates.</span>
+    <span class="c1">#</span>
+    <span class="c1">#   Permission is hereby granted, free of charge, to any person obtaining</span>
+    <span class="c1">#   a copy of this software and associated documentation files (the</span>
+    <span class="c1">#   "Software"), to deal in the Software without restriction, including</span>
+    <span class="c1">#   without limitation the rights to use, copy, modify, merge, publish,</span>
+    <span class="c1">#   distribute, sublicense, and/or sell copies of the Software, and to</span>
+    <span class="c1">#   permit persons to whom the Software is furnished to do so, subject to</span>
+    <span class="c1">#   the following conditions:</span>
+    <span class="c1">#</span>
+    <span class="c1">#   The above copyright notice and this permission notice shall be</span>
+    <span class="c1">#   included in all copies or substantial portions of the Software.</span>
+    <span class="c1">#</span>
+    <span class="c1">#   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,</span>
+    <span class="c1">#   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF</span>
+    <span class="c1">#   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</span>
+    <span class="c1">#   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY</span>
+    <span class="c1">#   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,</span>
+    <span class="c1">#   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE</span>
+    <span class="c1">#   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_local_upper_bounds</span><span class="p">(</span><span class="n">points</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">fill_value</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Algorithm 1 of Lacour et al. (minimization): local upper bounds of the</span>
+<span class="sd">        points (rows) inside the box bounded above by ``ref``.</span>
+
+<span class="sd">        Returns ``U`` (k x M) and the defining points ``Z`` (k x M x M) with</span>
+<span class="sd">        ``Z[k, :, j]`` the defining point z^j of ``U[k]``.  The dummy defining</span>
+<span class="sd">        points have ``ref[j]`` on the diagonal and ``fill_value`` elsewhere.</span>
+<span class="sd">        """</span>
+        <span class="n">M</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+        <span class="n">Z0</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fill_value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">M</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">Z0</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">M</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">M</span><span class="p">)]</span> <span class="o">=</span> <span class="n">ref</span>
+        <span class="c1"># A point replaces only a few of the bounds.  They are marked as dead</span>
+        <span class="c1"># and the new ones are appended, so that the other rows are not copied</span>
+        <span class="c1"># for every point; dead rows are dropped, keeping the order of the</span>
+        <span class="c1"># others, once they are the majority.  The rows come out in the order</span>
+        <span class="c1"># in which rebuilding the arrays for every point would leave them.</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="n">_LOCAL_UPPER_BOUNDS_ROWS</span>
+        <span class="n">U</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">cap</span><span class="p">,</span> <span class="n">M</span><span class="p">))</span>
+        <span class="n">Z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">cap</span><span class="p">,</span> <span class="n">M</span><span class="p">,</span> <span class="n">M</span><span class="p">))</span>
+        <span class="n">alive</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">cap</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="n">U</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Z</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">alive</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">ref</span><span class="p">,</span> <span class="n">Z0</span><span class="p">,</span> <span class="kc">True</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="mi">1</span>  <span class="c1"># rows in use, alive or dead</span>
+        <span class="n">n_dead</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">off</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">points</span><span class="p">:</span>
+            <span class="c1"># the bounds with U &gt; z in every objective, selected one objective</span>
+            <span class="c1"># at a time, so that the later ones are compared on fewer rows (in</span>
+            <span class="c1"># the second pass an objective keeps about half of the rows left)</span>
+            <span class="n">hit</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">alive</span><span class="p">[:</span><span class="n">k</span><span class="p">]</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">U</span><span class="p">[:</span><span class="n">k</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">z</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+            <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">M</span><span class="p">):</span>
+                <span class="n">hit</span> <span class="o">=</span> <span class="n">hit</span><span class="p">[</span><span class="n">U</span><span class="p">[</span><span class="n">hit</span><span class="p">,</span> <span class="n">d</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">z</span><span class="p">[</span><span class="n">d</span><span class="p">]]</span>
+            <span class="k">if</span> <span class="n">hit</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">Uh</span><span class="p">,</span> <span class="n">Zh</span> <span class="o">=</span> <span class="n">U</span><span class="p">[</span><span class="n">hit</span><span class="p">],</span> <span class="n">Z</span><span class="p">[</span><span class="n">hit</span><span class="p">]</span>
+            <span class="n">alive</span><span class="p">[</span><span class="n">hit</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">n_dead</span> <span class="o">+=</span> <span class="n">hit</span><span class="o">.</span><span class="n">size</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">M</span><span class="p">):</span>
+                <span class="c1"># max over the other defining points of their j-th coordinate</span>
+                <span class="n">zmax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">Zh</span><span class="p">[:,</span> <span class="n">j</span><span class="p">,</span> <span class="n">off</span><span class="p">[</span><span class="n">j</span><span class="p">]],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">initial</span><span class="o">=-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+                <span class="n">ok</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">zmax</span>
+                <span class="n">c</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">ok</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">c</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="o">+</span> <span class="n">c</span> <span class="o">&gt;</span> <span class="n">cap</span><span class="p">:</span>
+                    <span class="n">cap</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">cap</span><span class="p">,</span> <span class="n">k</span> <span class="o">+</span> <span class="n">c</span><span class="p">)</span>
+                    <span class="n">U</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">U</span><span class="p">[:</span><span class="n">k</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">cap</span> <span class="o">-</span> <span class="n">k</span><span class="p">,</span> <span class="n">M</span><span class="p">))])</span>
+                    <span class="n">Z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">Z</span><span class="p">[:</span><span class="n">k</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">cap</span> <span class="o">-</span> <span class="n">k</span><span class="p">,</span> <span class="n">M</span><span class="p">,</span> <span class="n">M</span><span class="p">))])</span>
+                    <span class="n">alive</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">alive</span><span class="p">[:</span><span class="n">k</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">cap</span> <span class="o">-</span> <span class="n">k</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)])</span>
+                <span class="n">U</span><span class="p">[</span><span class="n">k</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="n">Uh</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span>
+                <span class="n">U</span><span class="p">[</span><span class="n">k</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="n">c</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
+                <span class="n">Z</span><span class="p">[</span><span class="n">k</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="n">Zh</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span>
+                <span class="n">Z</span><span class="p">[</span><span class="n">k</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="n">c</span><span class="p">,</span> <span class="p">:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">z</span>
+                <span class="n">alive</span><span class="p">[</span><span class="n">k</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">k</span> <span class="o">+=</span> <span class="n">c</span>
+            <span class="k">if</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">n_dead</span> <span class="o">&gt;</span> <span class="n">k</span><span class="p">:</span>
+                <span class="n">keep</span> <span class="o">=</span> <span class="n">alive</span><span class="p">[:</span><span class="n">k</span><span class="p">]</span>
+                <span class="n">U</span><span class="p">[:</span> <span class="n">k</span> <span class="o">-</span> <span class="n">n_dead</span><span class="p">]</span> <span class="o">=</span> <span class="n">U</span><span class="p">[:</span><span class="n">k</span><span class="p">][</span><span class="n">keep</span><span class="p">]</span>
+                <span class="n">Z</span><span class="p">[:</span> <span class="n">k</span> <span class="o">-</span> <span class="n">n_dead</span><span class="p">]</span> <span class="o">=</span> <span class="n">Z</span><span class="p">[:</span><span class="n">k</span><span class="p">][</span><span class="n">keep</span><span class="p">]</span>
+                <span class="n">alive</span><span class="p">[:</span> <span class="n">k</span> <span class="o">-</span> <span class="n">n_dead</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">alive</span><span class="p">[</span><span class="n">k</span> <span class="o">-</span> <span class="n">n_dead</span> <span class="p">:</span> <span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="n">k</span> <span class="o">-=</span> <span class="n">n_dead</span>
+                <span class="n">n_dead</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="n">alive</span><span class="p">[:</span><span class="n">k</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">U</span><span class="p">[:</span><span class="n">k</span><span class="p">][</span><span class="n">keep</span><span class="p">],</span> <span class="n">Z</span><span class="p">[:</span><span class="n">k</span><span class="p">][</span><span class="n">keep</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__divide_box_decomposition</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">M</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span>
+        <span class="n">nf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">nf</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># the whole box, as the binary search gives</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">M</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">M</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">))</span>
+            <span class="k">return</span>
+        <span class="n">ax</span> <span class="o">=</span> <span class="n">M</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="n">edges</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">M</span> <span class="o">&gt;=</span> <span class="n">_BOX_SLAB_MIN_OBJECTIVES</span><span class="p">:</span>
+            <span class="c1"># Cut at values of the front, with about as many points per slab.</span>
+            <span class="c1"># (Not as many distinct values: points that share a value would</span>
+            <span class="c1"># then lie in most of the slabs and be decomposed in each.)</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">])</span>
+            <span class="n">cut</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="p">[(</span><span class="n">nf</span> <span class="o">*</span> <span class="n">k</span><span class="p">)</span> <span class="o">//</span> <span class="n">_BOX_SLABS</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">_BOX_SLABS</span><span class="p">)}</span> <span class="o">-</span> <span class="p">{</span><span class="n">s</span><span class="p">[</span><span class="mi">0</span><span class="p">]}</span>
+            <span class="n">edges</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span> <span class="o">+</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">cut</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span>
+        <span class="n">los</span><span class="p">,</span> <span class="n">his</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">edges</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="mi">1</span><span class="p">:]):</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">edges</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">sub</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">sub</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">a</span><span class="p">]</span>  <span class="c1"># a copy</span>
+                <span class="c1"># Lowered to b, the points above the slab differ in the other</span>
+                <span class="c1"># objectives only, which leaves far fewer bounds.  The region</span>
+                <span class="c1"># is the same without this step; the time is not.</span>
+                <span class="n">sub</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">sub</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">],</span> <span class="n">b</span><span class="p">)</span>
+                <span class="n">sub</span> <span class="o">=</span> <span class="n">sub</span><span class="p">[</span><span class="n">_non_dominated_mask</span><span class="p">(</span><span class="n">sub</span><span class="p">)]</span>
+            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_box_cells</span><span class="p">(</span><span class="n">sub</span><span class="p">)</span>
+            <span class="n">lo</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">lo</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">],</span> <span class="n">a</span><span class="p">)</span>
+            <span class="n">hi</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">hi</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">],</span> <span class="n">b</span><span class="p">)</span>
+            <span class="n">keep</span> <span class="o">=</span> <span class="n">lo</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">hi</span><span class="p">[:,</span> <span class="n">ax</span><span class="p">]</span>
+            <span class="n">los</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lo</span><span class="p">[</span><span class="n">keep</span><span class="p">])</span>
+            <span class="n">his</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">hi</span><span class="p">[</span><span class="n">keep</span><span class="p">])</span>
+        <span class="n">lo</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">los</span><span class="p">)</span>
+        <span class="n">hi</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">his</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">lo</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="c1"># value -&gt; row of [reference_min; front; reference_max], per objective</span>
+        <span class="c1"># (+ 0.0 turns -0.0 into 0.0 so that both map to the same key)</span>
+        <span class="n">lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">lo</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="n">ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">hi</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">M</span><span class="p">):</span>
+            <span class="n">index</span> <span class="o">=</span> <span class="p">{</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nf</span><span class="p">):</span>
+                <span class="n">index</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">d</span><span class="p">]</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">index</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span> <span class="o">=</span> <span class="n">nf</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="n">lb</span><span class="p">[:,</span> <span class="n">d</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">index</span><span class="p">[</span><span class="n">x</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">lo</span><span class="p">[:,</span> <span class="n">d</span><span class="p">]]</span>
+            <span class="n">ub</span><span class="p">[:,</span> <span class="n">d</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">index</span><span class="p">[</span><span class="n">x</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">hi</span><span class="p">[:,</span> <span class="n">d</span><span class="p">]]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_box_cells</span><span class="p">(</span><span class="n">front</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Boxes [lo, hi) that tile the region not dominated by ``front`` (the</span>
+<span class="sd">        two passes described before ``_local_upper_bounds``), as values:</span>
+<span class="sd">        -inf stands for reference_min and +inf for reference_max.</span>
+<span class="sd">        """</span>
+        <span class="n">M</span> <span class="o">=</span> <span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># nothing is dominated</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">M</span><span class="p">),</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">M</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+        <span class="c1"># Any point strictly below the front gives the same boxes, so they do</span>
+        <span class="c1"># not depend on reference_min.  For a finite front the next double</span>
+        <span class="c1"># below it stays strictly below at any magnitude, unlike front.min - 1,</span>
+        <span class="c1"># which can round back to front.min at large magnitudes (e.g. 1e17);</span>
+        <span class="c1"># lo == rmin below would then also turn coordinates of the front into</span>
+        <span class="c1"># reference_min.  It is -inf below -DBL_MAX (overflow) and a subnormal</span>
+        <span class="c1"># below 0.0 (underflow); both are valid placeholders, so these flags</span>
+        <span class="c1"># are not raised.</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">over</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">under</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+            <span class="n">rmin</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">front</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+        <span class="c1"># pass 1: minimization of -front with reference point -rmin</span>
+        <span class="n">U1</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">Pareto</span><span class="o">.</span><span class="n">_local_upper_bounds</span><span class="p">(</span><span class="o">-</span><span class="n">front</span><span class="p">,</span> <span class="o">-</span><span class="n">rmin</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">))</span>
+        <span class="n">L</span> <span class="o">=</span> <span class="o">-</span><span class="n">U1</span>  <span class="c1"># local lower bounds of the maximization problem</span>
+        <span class="c1"># pass 2: points L (minimization), reference point +inf, dummies at rmin</span>
+        <span class="n">U2</span><span class="p">,</span> <span class="n">Z2</span> <span class="o">=</span> <span class="n">Pareto</span><span class="o">.</span><span class="n">_local_upper_bounds</span><span class="p">(</span><span class="n">L</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span> <span class="n">rmin</span><span class="p">)</span>
+        <span class="c1"># Eq. (2): l_1 = z^1_1(u), u_1 = inf; l_j = max_{i&lt;j} z^i_j(u), u_j = u_j</span>
+        <span class="n">lo</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">U2</span><span class="p">)</span>
+        <span class="n">hi</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">U2</span><span class="p">)</span>
+        <span class="n">lo</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">Z2</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+        <span class="n">hi</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">M</span><span class="p">):</span>
+            <span class="n">lo</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">Z2</span><span class="p">[:,</span> <span class="n">j</span><span class="p">,</span> <span class="p">:</span><span class="n">j</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">hi</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">U2</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">hi</span> <span class="o">&gt;</span> <span class="n">lo</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">lo</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="n">hi</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span>
+        <span class="n">lo</span><span class="p">[</span><span class="n">lo</span> <span class="o">==</span> <span class="n">rmin</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span>  <span class="c1"># compared objective by objective</span>
+        <span class="k">return</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__divide_2d</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Divide non-dominated region into vertical rectangles for the case of 2-objectives.</span>
+
+<span class="sd">        Assumes that Pareto set has been sorted on the first objective in ascending order.</span>
+
+<span class="sd">        Notes:</span>
+<span class="sd">            In 2-dimensional cases, the second objective has be sorted in decending order.</span>
+<span class="sd">        """</span>
+        <span class="n">n_cells</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">lb_idx</span> <span class="o">=</span> <span class="p">[[</span><span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="n">n_cells</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_cells</span><span class="p">)]</span>
+        <span class="n">ub_idx</span> <span class="o">=</span> <span class="p">[[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n_cells</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_cells</span><span class="p">)]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">lb_idx</span><span class="p">,</span> <span class="n">ub_idx</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__included_in_non_dom_region</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span> <span class="o">&lt;=</span> <span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="p">)</span>  <span class="c1"># revised on 2025/03/25, vectorized with np.any</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__divide_using_binary_search</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="n">front</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">),</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span>
+        <span class="p">]</span>
+
+        <span class="c1"># Pareto front indices sorted in each dimension</span>
+        <span class="n">front_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+        <span class="p">]</span>
+
+        <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="s2">"front_idx shape"</span><span class="p">,</span> <span class="n">front_idx</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+        <span class="n">rect_candidates</span> <span class="o">=</span> <span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">front_idx</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">np</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">front_idx</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])]]</span>
+
+        <span class="c1"># the cells are collected in lists and added at once at the end;</span>
+        <span class="c1"># appending them one by one to the arrays costs O(n_cells**2)</span>
+        <span class="n">cells_lb</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">cells_ub</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="n">call_time</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="n">start_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+
+        <span class="c1"># modified on 2025/03/25, optimized checking of non-dominated region</span>
+
+        <span class="k">while</span> <span class="n">rect_candidates</span><span class="p">:</span>
+            <span class="n">rect</span> <span class="o">=</span> <span class="n">rect_candidates</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+
+            <span class="n">lb_idx</span> <span class="o">=</span> <span class="p">[</span><span class="n">front_idx</span><span class="p">[</span><span class="n">rect</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">d</span><span class="p">],</span> <span class="n">d</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">)]</span>
+            <span class="n">ub_idx</span> <span class="o">=</span> <span class="p">[</span><span class="n">front_idx</span><span class="p">[</span><span class="n">rect</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="n">d</span><span class="p">],</span> <span class="n">d</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">)]</span>
+            <span class="n">lb</span> <span class="o">=</span> <span class="p">[</span><span class="n">front</span><span class="p">[</span><span class="n">lb_idx</span><span class="p">[</span><span class="n">d</span><span class="p">],</span> <span class="n">d</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">)]</span>
+            <span class="n">ub</span> <span class="o">=</span> <span class="p">[</span><span class="n">front</span><span class="p">[</span><span class="n">ub_idx</span><span class="p">[</span><span class="n">d</span><span class="p">],</span> <span class="n">d</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_objectives</span><span class="p">)]</span>
+
+            <span class="c1"># first check if lb is in the non-dominated region, if so, add it to the cells</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__included_in_non_dom_region</span><span class="p">(</span><span class="n">lb</span><span class="p">):</span>
+                <span class="n">cells_lb</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lb_idx</span><span class="p">)</span>
+                <span class="n">cells_ub</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ub_idx</span><span class="p">)</span>
+                <span class="n">call_time</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">continue</span>
+
+            <span class="c1"># when lb is not in the non-dominated region, check if ub is in the non-dominated region</span>
+            <span class="c1"># if ub is in the non-dominated region, it means that the whole rectangle is in the dominated region</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">__included_in_non_dom_region</span><span class="p">(</span><span class="n">ub</span><span class="p">):</span>
+                <span class="n">call_time</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">continue</span>
+
+            <span class="c1"># only when lb is not in the non-dominated region and ub is in the non-dominated region,</span>
+            <span class="c1"># we need to divide the rectangle into two sub-rectangles</span>
+
+            <span class="n">rect_sizes</span> <span class="o">=</span> <span class="n">rect</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">rect</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">rect_sizes</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">):</span>
+                <span class="n">div_dim</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">rect_sizes</span><span class="p">)</span>
+                <span class="n">div_point</span> <span class="o">=</span> <span class="n">rect</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">div_dim</span><span class="p">]</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">rect_sizes</span><span class="p">[</span><span class="n">div_dim</span><span class="p">]</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">))</span>
+
+                <span class="c1"># Left sub-rectangle</span>
+                <span class="n">left_ub_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">rect</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+                <span class="n">left_ub_idx</span><span class="p">[</span><span class="n">div_dim</span><span class="p">]</span> <span class="o">=</span> <span class="n">div_point</span>
+                <span class="n">rect_candidates</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">rect</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">left_ub_idx</span><span class="p">])</span>
+
+                <span class="c1"># Right sub-rectangle</span>
+                <span class="n">right_lb_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">rect</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+                <span class="n">right_lb_idx</span><span class="p">[</span><span class="n">div_dim</span><span class="p">]</span> <span class="o">=</span> <span class="n">div_point</span>
+                <span class="n">rect_candidates</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">right_lb_idx</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">rect</span><span class="p">[</span><span class="mi">1</span><span class="p">])])</span>
+
+        <span class="k">if</span> <span class="n">cells_lb</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">cells_lb</span><span class="p">,</span> <span class="n">cells_ub</span><span class="p">)</span>
+
+        <span class="n">end_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="s2">"Execution time:"</span><span class="p">,</span> <span class="n">end_time</span> <span class="o">-</span> <span class="n">start_time</span><span class="p">,</span> <span class="s2">"seconds"</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"call times: </span><span class="si">{</span><span class="n">call_time</span><span class="si">}</span><span class="s2"> times"</span><span class="p">)</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2020-, PHYSBO developers.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  
+
+
+
+
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> Read the Docs</span>
+    v: v3.3.0
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl>
+      <dt>Languages</dt>
+      
+        
+        <dd>
+        <strong>
+          <a href="../../../../../v3.3.0/en/_modules/physbo/search/pareto.html">en</a>
+        </strong>
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../v3.3.0/ja/_modules/physbo/search/pareto.html">ja</a>
+        
+        </dd>
+      
+
+      <dt>Branches</dt>
+      
+        
+        <dd>
+        
+          <a href="../../../../../develop/en/_modules/physbo/search/pareto.html">develop</a>
+        
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../master/en/_modules/physbo/search/pareto.html">master</a>
+        
+        </dd>
+      
+
+      <dt>Tags</dt>
+      
+        
+        <dd>
+        <strong>
+        <a href="../../../../../v3.3.0/en/_modules/physbo/search/pareto.html">v3.3.0</a>
+        </strong>
+        </dd>
+      
+
+    </dl>
+  </div>
+</div>
+ <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

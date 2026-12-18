@@ -1,0 +1,808 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>physbo.search.range._policy &mdash; PHYSBO 3.3.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css?v=edec8d6d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=3eb8911e"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html">
+            
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../install.html">Basic usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../test_functions.html">Benchmark functions</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../acknowledgement.html">Acknowledgement</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contact.html">Contact</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">PHYSBO</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">physbo.search.range._policy</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for physbo.search.range._policy</h1><div class="highlight"><pre>
+<span></span><span class="c1"># SPDX-License-Identifier: MPL-2.0</span>
+<span class="c1"># Copyright (C) 2025- The University of Tokyo</span>
+<span class="c1">#</span>
+<span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pickle</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pickle</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._history</span><span class="w"> </span><span class="kn">import</span> <span class="n">History</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">utility</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">score</span> <span class="k">as</span> <span class="n">search_score</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...</span><span class="w"> </span><span class="kn">import</span> <span class="n">_mpi</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..._variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span><span class="p">,</span> <span class="n">normalize_t</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._policy_common</span><span class="w"> </span><span class="kn">import</span> <span class="n">_PolicyBase</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._space</span><span class="w"> </span><span class="kn">import</span> <span class="n">_RangeSpace</span><span class="p">,</span> <span class="n">_space_attribute</span>
+
+
+<div class="viewcode-block" id="Policy">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Policy</span><span class="p">(</span><span class="n">_PolicyBase</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Single objective Bayesian optimization with continuous search space"""</span>
+
+    <span class="n">min_X</span> <span class="o">=</span> <span class="n">_space_attribute</span><span class="p">(</span>
+        <span class="s2">"min_X"</span><span class="p">,</span> <span class="s2">"The minimum value of each dimension of the search space."</span>
+    <span class="p">)</span>
+    <span class="n">max_X</span> <span class="o">=</span> <span class="n">_space_attribute</span><span class="p">(</span>
+        <span class="s2">"max_X"</span><span class="p">,</span> <span class="s2">"The maximum value of each dimension of the search space."</span>
+    <span class="p">)</span>
+    <span class="n">L_X</span> <span class="o">=</span> <span class="n">_space_attribute</span><span class="p">(</span><span class="s2">"L_X"</span><span class="p">,</span> <span class="s2">"The width of each dimension, max_X - min_X."</span><span class="p">)</span>
+    <span class="n">dim</span> <span class="o">=</span> <span class="n">_space_attribute</span><span class="p">(</span><span class="s2">"dim"</span><span class="p">,</span> <span class="s2">"The number of dimensions of the search space."</span><span class="p">)</span>
+    <span class="n">constraint</span> <span class="o">=</span> <span class="n">_space_attribute</span><span class="p">(</span>
+        <span class="s2">"constraint"</span><span class="p">,</span>
+        <span class="s2">"The inequality constraints on the search space (a callable), or None."</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1">#: Rejection sampling of N feasible points is given up after max_trials_per_point * N samples.</span>
+    <span class="n">max_trials_per_point</span> <span class="o">=</span> <span class="mi">10000</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">min_X</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_X</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">constraint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">initial_data</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        min_X: numpy.ndarray</span>
+<span class="sd">            The minimum value of each dimension of the search space.</span>
+<span class="sd">        max_X: numpy.ndarray</span>
+<span class="sd">            The maximum value of each dimension of the search space.</span>
+<span class="sd">        constraint: callable, optional</span>
+<span class="sd">            Inequality constraints on the search space.</span>
+<span class="sd">            A function from an array of shape (N, d) to a boolean array of N elements (True for feasible points).</span>
+<span class="sd">            Only feasible points are proposed by random_search and bayes_search.</span>
+<span class="sd">            If None (default), the whole box [min_X, max_X] is searched.</span>
+<span class="sd">            This is not saved by save(); pass it again to the constructor.</span>
+<span class="sd">            It is part of the state pickled by save_checkpoint(), so it must be</span>
+<span class="sd">            picklable (a function defined at module level or a method of a</span>
+<span class="sd">            picklable object, not a lambda or a local function).</span>
+<span class="sd">        config: SetConfig object (physbo.misc.SetConfig)</span>
+<span class="sd">        initial_data: tuple[np.ndarray, np.ndarray]</span>
+<span class="sd">            The initial training datasets.</span>
+<span class="sd">            The first elements is the array of inputs and the second is the array of values of objective functions</span>
+<span class="sd">            These points are not checked against the constraint.</span>
+<span class="sd">        comm: MPI.Comm, optional</span>
+<span class="sd">            MPI Communicator</span>
+<span class="sd">        rng: None, "legacy", int, or numpy.random.Generator, optional</span>
+<span class="sd">            Random number generator specification (default: "legacy").</span>
+<span class="sd">            See physbo.search.discrete.Policy for details.</span>
+<span class="sd">        """</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">space</span><span class="o">=</span><span class="n">_RangeSpace</span><span class="p">(</span><span class="n">min_X</span><span class="p">,</span> <span class="n">max_X</span><span class="p">,</span> <span class="n">constraint</span><span class="p">),</span>
+            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+            <span class="n">initial_data</span><span class="o">=</span><span class="n">initial_data</span><span class="p">,</span>
+            <span class="n">comm</span><span class="o">=</span><span class="n">comm</span><span class="p">,</span>
+            <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_share_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">comm</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">search_score</span><span class="o">.</span><span class="n">_fix_sample</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="o">*</span><span class="n">model</span><span class="p">,</span> <span class="n">comm</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_share_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">comm</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">search_score</span><span class="o">.</span><span class="n">_fix_samples</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">comm</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_new_history</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">History</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_write_initial_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">initial_data</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">initial_data</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"ERROR: initial_data should be 2-elements tuple or list (X and objectives)"</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="n">init_X</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="n">initial_data</span>
+        <span class="n">fs_normalized</span> <span class="o">=</span> <span class="n">normalize_t</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">init_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">fs_normalized</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span>
+            <span class="s2">"The number of initial data must be the same"</span>
+        <span class="p">)</span>
+        <span class="k">assert</span> <span class="n">init_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="p">(</span>
+            <span class="s2">"The dimension of initial_data[0] must be the same as the dimension of min_X and max_X"</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">init_X</span><span class="p">,</span> <span class="n">fs_normalized</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_show_search_results</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">N_indeed</span><span class="p">,</span> <span class="n">disp_pareto_set</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">show_search_results</span><span class="p">(</span><span class="n">N_indeed</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Policy.write">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.write">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">X</span><span class="p">,</span>
+        <span class="n">t</span><span class="p">,</span>
+        <span class="n">time_total</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">time_update_predictor</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">time_get_action</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">time_run_simulator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Writing history (update history, not output to a file).</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        X:  numpy.ndarray</span>
+<span class="sd">            N x d dimensional matrix. Each row of X denotes the d-dimensional feature vector of each search candidate.</span>
+<span class="sd">        t:  numpy.ndarray</span>
+<span class="sd">            N dimensional array (1D) or N x 1 dimensional array (2D).</span>
+<span class="sd">            The negative energy of each search candidate (value of the objective function to be optimized).</span>
+<span class="sd">            Will be normalized to (N, 1) shape internally.</span>
+<span class="sd">            All the values must be finite. Failed evaluations are not</span>
+<span class="sd">            supported in continuous search spaces.</span>
+<span class="sd">        time_total: numpy.ndarray</span>
+<span class="sd">            N dimenstional array. The total elapsed time in each step.</span>
+<span class="sd">            If None (default), filled by 0.0.</span>
+<span class="sd">        time_update_predictor: numpy.ndarray</span>
+<span class="sd">            N dimenstional array. The elapsed time for updating predictor (e.g., learning hyperparemters) in each step.</span>
+<span class="sd">            If None (default), filled by 0.0.</span>
+<span class="sd">        time_get_action: numpy.ndarray</span>
+<span class="sd">            N dimenstional array. The elapsed time for getting next action in each step.</span>
+<span class="sd">            If None (default), filled by 0.0.</span>
+<span class="sd">        time_run_simulator: numpy.ndarray</span>
+<span class="sd">            N dimenstional array. The elapsed time for running the simulator in each step.</span>
+<span class="sd">            If None (default), filled by 0.0.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If t contains a non-finite value (NaN or +-Inf).</span>
+<span class="sd">            Nothing is written to the history in this case.</span>
+<span class="sd">        """</span>
+        <span class="c1"># Normalize t to (N, 1) shape</span>
+        <span class="n">t_normalized</span> <span class="o">=</span> <span class="n">normalize_t</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">utility</span><span class="o">.</span><span class="n">require_finite</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t_normalized</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">write</span><span class="p">(</span>
+            <span class="n">t</span><span class="o">.</span><span class="n">flatten</span><span class="p">(),</span>
+            <span class="n">X</span><span class="p">,</span>
+            <span class="n">time_total</span><span class="o">=</span><span class="n">time_total</span><span class="p">,</span>
+            <span class="n">time_update_predictor</span><span class="o">=</span><span class="n">time_update_predictor</span><span class="p">,</span>
+            <span class="n">time_get_action</span><span class="o">=</span><span class="n">time_get_action</span><span class="p">,</span>
+            <span class="n">time_run_simulator</span><span class="o">=</span><span class="n">time_run_simulator</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="c1"># Get basis and convert to (1, N, n) format for single-objective</span>
+        <span class="n">Z_basis</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="o">.</span><span class="n">get_basis</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">Z_basis</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">Z</span> <span class="o">=</span> <span class="n">Z_basis</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>  <span class="c1"># (N, n) -&gt; (1, N, n)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">Z</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="n">t_normalized</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="n">Z</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">new_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">new_data</span> <span class="o">=</span> <span class="n">Variable</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="n">t_normalized</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="n">Z</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">new_data</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="n">t_normalized</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="n">Z</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Policy.random_search">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.random_search">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">random_search</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">max_num_probes</span><span class="p">,</span> <span class="n">num_search_each_probe</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">simulator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">is_disp</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Performing random search.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        max_num_probes: int</span>
+<span class="sd">            Maximum number of random search process.</span>
+<span class="sd">        num_search_each_probe: int</span>
+<span class="sd">            Number of search at each random search process.</span>
+<span class="sd">        simulator: callable</span>
+<span class="sd">            Callable (function or object with ``__call__``) from action to t</span>
+<span class="sd">            Here, action is an integer which represents the index of the candidate.</span>
+<span class="sd">        is_disp: bool</span>
+<span class="sd">            If true, process messages are outputted.</span>
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        history: history object (physbo.search.range.History)</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_random_search</span><span class="p">(</span>
+            <span class="n">max_num_probes</span><span class="p">,</span> <span class="n">num_search_each_probe</span><span class="p">,</span> <span class="n">simulator</span><span class="p">,</span> <span class="n">is_disp</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Policy.bayes_search">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.bayes_search">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">bayes_search</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">training</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_num_probes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">num_search_each_probe</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">predictor</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">is_disp</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">simulator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">score</span><span class="o">=</span><span class="s2">"TS"</span><span class="p">,</span>
+        <span class="n">interval</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">num_rand_basis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">optimizer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">ard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">ucb_beta</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Performing Bayesian optimization.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        training: physbo.Variable</span>
+<span class="sd">            Training dataset.</span>
+<span class="sd">        max_num_probes: int</span>
+<span class="sd">            Maximum number of searching process by Bayesian optimization.</span>
+<span class="sd">        num_search_each_probe: int</span>
+<span class="sd">            Number of searching by Bayesian optimization at each process.</span>
+<span class="sd">        predictor: predictor object</span>
+<span class="sd">            Base class is defined in physbo.predictor.</span>
+<span class="sd">            If None, blm_predictor is defined.</span>
+<span class="sd">        is_disp: bool</span>
+<span class="sd">            If true, process messages are outputted.</span>
+<span class="sd">        simulator: callable</span>
+<span class="sd">            Callable (function or object with ``__call__``)</span>
+<span class="sd">            Here, action is an integer which represents the index of the candidate.</span>
+<span class="sd">        score: str or callable</span>
+<span class="sd">            TS, EI, PI, UCB, or a callable called positionally as</span>
+<span class="sd">            ``score(predictor, training, test)`` returning a numpy.ndarray of</span>
+<span class="sd">            shape (test.X.shape[0],), with larger values preferred. Empty test</span>
+<span class="sd">            data skips the callable. Under MPI, the callable evaluates local</span>
+<span class="sd">            points and must not perform collective communication.</span>
+<span class="sd">            Built-in TS fixes one posterior function sample per proposal</span>
+<span class="sd">            (one per virtual-observation model for later batch points).</span>
+<span class="sd">            For a GP, ``ThompsonSampling(num_basis=1000)`` controls the</span>
+<span class="sd">            number of random features used to approximate the prior sample;</span>
+<span class="sd">            the data correction uses the exact kernel. Kernels without</span>
+<span class="sd">            ``rand_expans`` raise ``ValueError``. The ``num_rand_basis``</span>
+<span class="sd">            argument selects a BLM instead. User callables are not fixed.</span>
+<span class="sd">            Samples are not saved in checkpoints. When resuming at a step</span>
+<span class="sd">            boundary, supply the same score settings and restore the state</span>
+<span class="sd">            of any explicitly supplied random number generator.</span>
+<span class="sd">        interval: int</span>
+<span class="sd">            The interval number of learning the hyper parameter.</span>
+<span class="sd">            If you set the negative value to interval, the hyper parameter learning is not performed.</span>
+<span class="sd">            If you set zero to interval, the hyper parameter learning is performed only at the first step.</span>
+<span class="sd">            A negative interval needs a learned predictor: the one learned by an</span>
+<span class="sd">            earlier bayes_search, or one given as an argument, read by load() or</span>
+<span class="sd">            set by hand. Otherwise, or if another kind of predictor is asked for</span>
+<span class="sd">            (see num_rand_basis), a RuntimeError is raised.</span>
+<span class="sd">        num_rand_basis: int, optional</span>
+<span class="sd">            The number of basis function. If you choose 0, ordinary Gaussian process run.</span>
+<span class="sd">            If None (default), the predictor the policy has is used, whatever its</span>
+<span class="sd">            kind; a Gaussian process is made if it has none yet.</span>
+<span class="sd">            The predictor is kept between calls of bayes_search. A new one is made,</span>
+<span class="sd">            to be learned, when the predictor is not of the kind asked for by</span>
+<span class="sd">            num_rand_basis or ard.</span>
+<span class="sd">        optimizer: Optimizer object</span>
+<span class="sd">            Optimizer object for optimizing the acquisition function.</span>
+<span class="sd">            If None, the default optimizer is used.</span>
+<span class="sd">        ard: bool, optional</span>
+<span class="sd">            If True, use Automatic Relevance Determination (ARD) for the Gaussian kernel.</span>
+<span class="sd">            If None (default), as in the predictor the policy has; without ARD if</span>
+<span class="sd">            it has none yet.</span>
+<span class="sd">        ucb_beta: float</span>
+<span class="sd">            Trade-off parameter between exploitation and exploration used for</span>
+<span class="sd">            string "UCB". The score is ``fmean + ucb_beta * fstd``.</span>
+<span class="sd">            Default is 1.0; ignored for callable scores.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        history: history object (physbo.search.range.History)</span>
+<span class="sd">        """</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="n">search_score</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span>
+            <span class="n">score</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">search</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span> <span class="n">ucb_beta</span><span class="o">=</span><span class="n">ucb_beta</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_optimizer</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bayes_search</span><span class="p">(</span>
+            <span class="n">score</span><span class="p">,</span>
+            <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">,</span>
+            <span class="n">training</span><span class="o">=</span><span class="n">training</span><span class="p">,</span>
+            <span class="n">predictor</span><span class="o">=</span><span class="n">predictor</span><span class="p">,</span>
+            <span class="n">max_num_probes</span><span class="o">=</span><span class="n">max_num_probes</span><span class="p">,</span>
+            <span class="n">num_search_each_probe</span><span class="o">=</span><span class="n">num_search_each_probe</span><span class="p">,</span>
+            <span class="n">simulator</span><span class="o">=</span><span class="n">simulator</span><span class="p">,</span>
+            <span class="n">is_disp</span><span class="o">=</span><span class="n">is_disp</span><span class="p">,</span>
+            <span class="n">interval</span><span class="o">=</span><span class="n">interval</span><span class="p">,</span>
+            <span class="n">num_rand_basis</span><span class="o">=</span><span class="n">num_rand_basis</span><span class="p">,</span>
+            <span class="n">ard</span><span class="o">=</span><span class="n">ard</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Policy.get_post_fmean">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.get_post_fmean">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_post_fmean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Calculate mean value of predictor (post distribution)</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        xs: physbo.Variable or np.ndarray</span>
+<span class="sd">            input parameters to calculate mean value</span>
+<span class="sd">            shape is (num_points, num_parameters)</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        fmean: numpy.ndarray</span>
+<span class="sd">            Mean value of the post distribution.</span>
+<span class="sd">            Returned shape is (num_points).</span>
+<span class="sd">        """</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_variable_X</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_warn_no_predictor</span><span class="p">(</span><span class="s2">"get_post_fmean()"</span><span class="p">)</span>
+            <span class="n">predictor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_gp_predictor</span><span class="p">()</span>
+            <span class="n">predictor</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mpicomm</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
+            <span class="n">predictor</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_update_predictor</span><span class="p">()</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fmean</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Policy.get_post_fcov">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.get_post_fcov">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_post_fcov</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">diag</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Calculate covariance of predictor (post distribution)</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        xs: physbo.Variable or np.ndarray</span>
+<span class="sd">            input parameters to calculate covariance</span>
+<span class="sd">            shape is (num_points, num_parameters)</span>
+<span class="sd">        diag: bool</span>
+<span class="sd">            If true, only variances (diagonal elements) are returned.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        fcov: numpy.ndarray</span>
+<span class="sd">            Covariance matrix of the post distribution.</span>
+<span class="sd">            Returned shape is (num_points) if diag=true, (num_points, num_points) if diag=false.</span>
+<span class="sd">        """</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_variable_X</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_warn_no_predictor</span><span class="p">(</span><span class="s2">"get_post_fcov()"</span><span class="p">)</span>
+            <span class="n">predictor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_gp_predictor</span><span class="p">()</span>
+            <span class="n">predictor</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mpicomm</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
+            <span class="n">predictor</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fcov</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">diag</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_update_predictor</span><span class="p">()</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="o">.</span><span class="n">get_post_fcov</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">diag</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Policy.get_num_dim">
+<a class="viewcode-back" href="../../../../api/physbo.search.range_unified.html#physbo.search.range.Policy.get_num_dim">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_num_dim</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Return the input dimension (number of features) of the search space.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        int</span>
+<span class="sd">            The number of dimensions (from min_X / max_X).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">dim</span></div>
+
+
+<div class="viewcode-block" id="Policy.get_score">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.get_score">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_score</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">mode</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">xs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">predictor</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">training</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">parallel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">alpha</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">ucb_beta</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Calcualte score (acquisition function)</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        mode: str or callable</span>
+<span class="sd">            TS, EI, PI, UCB, or a callable called positionally as</span>
+<span class="sd">            ``mode(predictor, training, test)`` returning a numpy.ndarray of</span>
+<span class="sd">            shape (test.X.shape[0],), with larger values preferred. Empty test</span>
+<span class="sd">            data skips the callable but still participates in MPI gathering.</span>
+<span class="sd">            The callable must not perform collective communication. alpha and</span>
+<span class="sd">            ucb_beta apply only to string modes.</span>
+<span class="sd">        xs: physbo.Variable or np.ndarray</span>
+<span class="sd">            input parameters to calculate score</span>
+<span class="sd">        predictor: predictor object</span>
+<span class="sd">            predictor used to calculate score.</span>
+<span class="sd">            If not given, self.predictor will be used.</span>
+<span class="sd">        training:physbo.Variable</span>
+<span class="sd">            Training dataset.</span>
+<span class="sd">            If not given, self.training will be used.</span>
+<span class="sd">        parallel: bool</span>
+<span class="sd">            Calculate scores in parallel by MPI (default: True)</span>
+<span class="sd">        alpha: float</span>
+<span class="sd">            Tuning parameter which is used if mode = TS.</span>
+<span class="sd">            In TS, multi variation is tuned as np.random.multivariate_normal(mean, cov*alpha**2, size).</span>
+<span class="sd">        ucb_beta: float</span>
+<span class="sd">            Trade-off parameter between exploitation and exploration used for</span>
+<span class="sd">            string "UCB". The score is ``fmean + ucb_beta * fstd``.</span>
+<span class="sd">            Default is 1.0; ignored for callable scores.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        f: float or list of float</span>
+<span class="sd">            Score defined in each mode.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        RuntimeError</span>
+<span class="sd">            If both *actions* and *xs* are given</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        When neither *actions* nor *xs* are given, scores for actions not yet searched will be calculated.</span>
+
+<span class="sd">        When *parallel* is True, it is assumed that the function receives the same input (*actions* or *xs*) for all the ranks.</span>
+<span class="sd">        If you want to split the input array itself, set *parallel* be False and merge results by yourself.</span>
+<span class="sd">        """</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="n">search_score</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span>
+            <span class="n">mode</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">ucb_beta</span><span class="o">=</span><span class="n">ucb_beta</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">training</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">training</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">training</span>
+
+        <span class="k">if</span> <span class="n">training</span><span class="o">.</span><span class="n">X</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"ERROR: No training data is registered."</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">predictor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_warn_no_predictor</span><span class="p">(</span><span class="s2">"get_score()"</span><span class="p">)</span>
+                <span class="n">predictor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_gp_predictor</span><span class="p">()</span>
+                <span class="n">predictor</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mpicomm</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
+                <span class="n">predictor</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">training</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_update_predictor</span><span class="p">()</span>
+                <span class="n">predictor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">scores</span><span class="p">():</span>
+            <span class="c1"># the share of this process of the candidates</span>
+            <span class="k">if</span> <span class="n">xs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">test</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_variable_X</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">parallel</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">mpisize</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="n">actions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array_split</span><span class="p">(</span>
+                        <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">test</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="bp">self</span><span class="o">.</span><span class="n">mpisize</span>
+                    <span class="p">)</span>
+                    <span class="n">test</span> <span class="o">=</span> <span class="n">test</span><span class="o">.</span><span class="n">get_subset</span><span class="p">(</span><span class="n">actions</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mpirank</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"ERROR: xs is not given"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">search_score</span><span class="o">.</span><span class="n">score</span><span class="p">(</span>
+                <span class="n">mode</span><span class="p">,</span>
+                <span class="n">predictor</span><span class="o">=</span><span class="n">predictor</span><span class="p">,</span>
+                <span class="n">training</span><span class="o">=</span><span class="n">training</span><span class="p">,</span>
+                <span class="n">test</span><span class="o">=</span><span class="n">test</span><span class="p">,</span>
+                <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span>
+                <span class="n">ucb_beta</span><span class="o">=</span><span class="n">ucb_beta</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="n">comm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mpicomm</span> <span class="k">if</span> <span class="n">parallel</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">mpisize</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">f</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">scores</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">comm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">fs</span> <span class="o">=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">allgather</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">(</span><span class="n">fs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">f</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_proposal_model</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># copies of the predictor(s), prepared afresh from the training</span>
+        <span class="c1"># data (which are not copied)</span>
+        <span class="n">predictors</span><span class="p">,</span> <span class="n">training</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_model</span><span class="p">()</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_copy_predictors</span><span class="p">(</span><span class="n">predictors</span><span class="p">),</span> <span class="n">training</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_model</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">model</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_default_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Optimizer of the acquisition function used when none is given."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">default_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_trials_per_point</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_random_action</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">N</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">random</span><span class="p">(</span>
+            <span class="n">N</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">mpicomm</span><span class="p">,</span>
+            <span class="n">max_trials_per_point</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_trials_per_point</span><span class="p">,</span>
+        <span class="p">)</span>
+
+<div class="viewcode-block" id="Policy.save">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.save">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">file_history</span><span class="p">,</span> <span class="n">file_training</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">file_predictor</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+
+<span class="sd">        Saving history, training and predictor into the corresponding files.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        file_history: str</span>
+<span class="sd">            The name of the file that stores the information of the history.</span>
+<span class="sd">        file_training: str</span>
+<span class="sd">            The name of the file that stores the training dataset.</span>
+<span class="sd">        file_predictor: str</span>
+<span class="sd">            The name of the file that stores the predictor dataset.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+
+<span class="sd">        Note</span>
+<span class="sd">        ----</span>
+<span class="sd">        The constraint is not saved; give it to the constructor of the policy</span>
+<span class="sd">        that loads the files.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">mpirank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">file_history</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">file_training</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">file_training</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">file_predictor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_predictor</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                    <span class="n">pickle</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Policy.load">
+<a class="viewcode-back" href="../../../../api/physbo.search.range.html#physbo.search.range.Policy.load">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">file_history</span><span class="p">,</span> <span class="n">file_training</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">file_predictor</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+
+<span class="sd">        Loading files about history, training and predictor.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        file_history: str</span>
+<span class="sd">            The name of the file that stores the information of the history.</span>
+<span class="sd">        file_training: str</span>
+<span class="sd">            The name of the file that stores the training dataset.</span>
+<span class="sd">        file_predictor: str</span>
+<span class="sd">            The name of the file that stores the predictor dataset.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+
+<span class="sd">        Note</span>
+<span class="sd">        ----</span>
+<span class="sd">        The constraint is not restored by load(); the policy keeps the one</span>
+<span class="sd">        given to its constructor.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">file_history</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">file_training</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># rebuild the training data from the valid observations only</span>
+            <span class="n">X</span><span class="p">,</span> <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">export_valid</span><span class="p">()</span>
+            <span class="c1"># Normalize t to (N, 1) shape</span>
+            <span class="n">t_normalized</span> <span class="o">=</span> <span class="n">normalize_t</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="o">=</span> <span class="n">Variable</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="n">t_normalized</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="o">=</span> <span class="n">Variable</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">file_training</span><span class="p">)</span>
+            <span class="c1"># Ensure t is normalized to (N, 1) shape after loading</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">t</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">t</span> <span class="o">=</span> <span class="n">normalize_t</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">t</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">file_predictor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_predictor</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span> <span class="o">=</span> <span class="n">pickle</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_after_load</span><span class="p">()</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_learn_hyperparameter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_rand_basis</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span>
+            <span class="n">num_rand_basis</span><span class="p">,</span>
+            <span class="n">comm</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mpicomm</span><span class="p">,</span>
+            <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+            <span class="n">rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_statistics</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_statistics</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># Get basis and convert to (1, N, n) format for single-objective</span>
+        <span class="n">training_Z_basis</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="o">.</span><span class="n">get_basis</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">training_Z_basis</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">Z</span> <span class="o">=</span> <span class="n">training_Z_basis</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>  <span class="c1"># (N, n) -&gt; (1, N, n)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">new_data</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_update_predictor</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">new_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">predictor</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">new_data</span><span class="p">,</span> <span class="n">objective_index</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">new_data</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2020-, PHYSBO developers.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  
+
+
+
+
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> Read the Docs</span>
+    v: v3.3.0
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl>
+      <dt>Languages</dt>
+      
+        
+        <dd>
+        <strong>
+          <a href="../../../../../../v3.3.0/en/_modules/physbo/search/range/_policy.html">en</a>
+        </strong>
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../../v3.3.0/ja/_modules/physbo/search/range/_policy.html">ja</a>
+        
+        </dd>
+      
+
+      <dt>Branches</dt>
+      
+        
+        <dd>
+        
+          <a href="../../../../../../develop/en/_modules/physbo/search/range/_policy.html">develop</a>
+        
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../../master/en/_modules/physbo/search/range/_policy.html">master</a>
+        
+        </dd>
+      
+
+      <dt>Tags</dt>
+      
+        
+        <dd>
+        <strong>
+        <a href="../../../../../../v3.3.0/en/_modules/physbo/search/range/_policy.html">v3.3.0</a>
+        </strong>
+        </dd>
+      
+
+    </dl>
+  </div>
+</div>
+ <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

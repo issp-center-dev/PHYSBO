@@ -1,0 +1,893 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>physbo.search.utility &mdash; PHYSBO 3.3.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=edec8d6d" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=3eb8911e"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html">
+            
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../install.html">Basic usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../notebook/index.html">Tutorials</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../setconfig.html">Detailed Settings for Learning</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../random_numbers.html">Random numbers and reproducibility</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../checkpoint.html">Checkpoint and restart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../test_functions.html">Benchmark functions</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../acknowledgement.html">Acknowledgement</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../contact.html">Contact</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">PHYSBO</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">physbo.search.utility</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for physbo.search.utility</h1><div class="highlight"><pre>
+<span></span><span class="c1"># SPDX-License-Identifier: MPL-2.0</span>
+<span class="c1"># Copyright (C) 2020- The University of Tokyo</span>
+<span class="c1">#</span>
+<span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="sd">"""Utility helpers for the search module.</span>
+
+<span class="sd">This module collects helpers used across the search policies:</span>
+
+<span class="sd">* :class:`Simulator` wraps a test function so it can be called by action index.</span>
+<span class="sd">* :func:`make_grid` builds a grid of candidate points for a discrete search.</span>
+<span class="sd">* :func:`plot_pareto_front` and :func:`plot_pareto_front_all` visualize the</span>
+<span class="sd">  Pareto front stored in a multi-objective history.</span>
+<span class="sd">* the remaining ``show_*`` / ``is_learning`` helpers format progress messages</span>
+<span class="sd">  and drive the search loop.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+
+<div class="viewcode-block" id="Simulator">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.Simulator">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Simulator</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Simulator class wrapping the test function for discrete search space.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    test_X: numpy.ndarray</span>
+<span class="sd">        The test points. Each row is a candidate.</span>
+<span class="sd">    test_function: physbo.test_functions.base.TestFunction</span>
+<span class="sd">        The test function.</span>
+<span class="sd">    negate: bool, default=False</span>
+<span class="sd">        If True, the test function value is negated before returning.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_X</span><span class="p">,</span> <span class="n">test_function</span><span class="p">,</span> <span class="n">negate</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">test_X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"ERROR: test_X must be a 2D array, but got </span><span class="si">{</span><span class="n">test_X</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">D array"</span>
+            <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">test_X</span> <span class="o">=</span> <span class="n">test_X</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">test_function</span> <span class="o">=</span> <span class="n">test_function</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dim</span> <span class="o">=</span> <span class="n">test_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sign</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span> <span class="k">if</span> <span class="n">negate</span> <span class="k">else</span> <span class="mf">1.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">):</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_X</span><span class="p">[</span><span class="n">action</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_function</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sign</span> <span class="o">*</span> <span class="n">f</span></div>
+
+
+
+<div class="viewcode-block" id="make_grid">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.make_grid">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">make_grid</span><span class="p">(</span>
+    <span class="n">min_X</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">max_X</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">num_X</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">constraint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Make a grid of points in the search space.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    min_X: np.ndarray | list[float] | float</span>
+<span class="sd">        Minimum value of search space for each dimension</span>
+<span class="sd">    max_X: np.ndarray | list[float] | float</span>
+<span class="sd">        Maximum value of search space for each dimension</span>
+<span class="sd">    num_X: int | list[int] | np.ndarray</span>
+<span class="sd">        Number of points in each dimension</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    =======</span>
+<span class="sd">    np.ndarray</span>
+<span class="sd">        The grid of points in the search space</span>
+<span class="sd">        The output is a numpy array of shape (N, d), where N is the number of points and d is the dimension of the search space</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ======</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If min_X and max_X have different number of dimensions</span>
+<span class="sd">        If num_X has different number of dimensions from min_X and max_X</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">min_X</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">min_X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">min_X</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_X</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">max_X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">max_X</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">min_X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"ERROR: min_X must be a 1D array, but got </span><span class="si">{</span><span class="n">min_X</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">D array"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">max_X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"ERROR: max_X must be a 1D array, but got </span><span class="si">{</span><span class="n">max_X</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">D array"</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">min_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">max_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"ERROR: min_X and max_X must have the same number of dimensions, but got </span><span class="si">{</span><span class="n">min_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">max_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+    <span class="n">d</span> <span class="o">=</span> <span class="n">min_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_X</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="n">num_X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">num_X</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_X</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">num_X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">num_X</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">num_X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"ERROR: num_X must be a 1D array, but got </span><span class="si">{</span><span class="n">num_X</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">D array"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">num_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">d</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"ERROR: num_X must have the same number of dimensions as min_X and max_X, but got </span><span class="si">{</span><span class="n">num_X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">d</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">constraint</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">constraint</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="n">ls</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">min_X</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">max_X</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">num_X</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span><span class="p">)]</span>
+
+    <span class="c1"># N = np.prod(num_X)</span>
+    <span class="c1"># X = np.zeros((N, d))</span>
+    <span class="n">X_list</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">product</span><span class="p">(</span><span class="o">*</span><span class="n">ls</span><span class="p">)):</span>
+        <span class="c1"># X[i, :] = x</span>
+        <span class="n">x_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">constraint</span><span class="p">(</span><span class="n">x_arr</span><span class="p">):</span>
+            <span class="n">X_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">X_list</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="plot_pareto_front">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.plot_pareto_front">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">plot_pareto_front</span><span class="p">(</span>
+    <span class="n">history</span><span class="p">,</span>
+    <span class="n">x</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">y</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">steps_begin</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">steps_end</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">xlim</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">ylim</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">grid</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">style_common</span><span class="p">:</span> <span class="nb">dict</span><span class="o">=</span><span class="p">{},</span>
+    <span class="n">style_pareto_front</span><span class="p">:</span> <span class="nb">dict</span><span class="o">=</span><span class="p">{},</span>
+    <span class="n">style_dominated</span><span class="p">:</span> <span class="nb">dict</span><span class="o">=</span><span class="p">{},</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Plot the Pareto front of the history in the projection to the (x, y)-plane (objective x and y).</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    history: History</span>
+<span class="sd">        The history of the search.</span>
+<span class="sd">    x: int, default=0</span>
+<span class="sd">        The index of the objective to plot on the x-axis.</span>
+<span class="sd">    y: int, default=1</span>
+<span class="sd">        The index of the objective to plot on the y-axis.</span>
+<span class="sd">    steps_begin: int, default=0</span>
+<span class="sd">        The index (inclusive) of the step to begin plotting.</span>
+<span class="sd">    steps_end: int, optional</span>
+<span class="sd">        The index (exclusive) of the step to end plotting.</span>
+<span class="sd">        If None, plot until the end.</span>
+<span class="sd">    ax: matplotlib.axes.Axes, optional</span>
+<span class="sd">        The axes to plot on. If None, a new figure is created.</span>
+<span class="sd">    xlim: tuple, optional</span>
+<span class="sd">        The x-axis limits. If None, the limits are determined automatically.</span>
+<span class="sd">    ylim: tuple, optional</span>
+<span class="sd">        The y-axis limits. If None, the limits are determined automatically.</span>
+<span class="sd">    grid: bool, default=True</span>
+<span class="sd">        Whether to plot the grid.</span>
+<span class="sd">    style_common: dict, optional</span>
+<span class="sd">        The common setting for plotting the points.</span>
+<span class="sd">    style_pareto_front: dict, optional</span>
+<span class="sd">        The setting for plotting the Pareto front.</span>
+<span class="sd">    style_dominated: dict, optional</span>
+<span class="sd">        The setting for plotting the dominated points.</span>
+
+<span class="sd">    Note</span>
+<span class="sd">    ====</span>
+<span class="sd">    - Items in style_* are passed to the `scatter` method of matplotlib.pyplot.</span>
+<span class="sd">    - For each item, style_pareto_front and style_dominated are higher priority than style_common.</span>
+<span class="sd">    - By default, the marker is "o".</span>
+<span class="sd">    - By default, the color is "blue" for dominated points and "red" for Pareto front.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+    <span class="n">front</span><span class="p">,</span> <span class="n">front_num</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">export_pareto_front</span><span class="p">()</span>
+    <span class="n">min_fx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+    <span class="n">max_fx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+
+    <span class="n">undominated</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">dominated</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="c1"># only the observations there are</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">total_num_search</span>
+    <span class="n">steps_begin</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">steps_begin</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">steps_end</span> <span class="o">=</span> <span class="n">total</span> <span class="k">if</span> <span class="n">steps_end</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">steps_end</span><span class="p">,</span> <span class="n">total</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">steps_begin</span><span class="p">,</span> <span class="n">steps_end</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">front_num</span><span class="p">:</span>
+            <span class="n">undominated</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="p">[</span><span class="n">i</span><span class="p">])):</span>
+            <span class="c1"># failed observations (non-finite values) are not plotted</span>
+            <span class="n">dominated</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+        <span class="n">min_fx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">min_fx</span><span class="p">,</span> <span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">[</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">]])</span>
+        <span class="n">max_fx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">max_fx</span><span class="p">,</span> <span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">[</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">]])</span>
+
+    <span class="k">if</span> <span class="n">ax</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">()</span>
+
+    <span class="n">style</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"color"</span><span class="p">:</span> <span class="s2">"blue"</span><span class="p">,</span> <span class="s2">"marker"</span><span class="p">:</span> <span class="s2">"o"</span><span class="p">}</span>
+    <span class="n">style</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">style_common</span><span class="p">)</span>
+    <span class="n">style</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">style_dominated</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="p">[</span><span class="n">dominated</span><span class="p">,</span> <span class="n">x</span><span class="p">],</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="p">[</span><span class="n">dominated</span><span class="p">,</span> <span class="n">y</span><span class="p">],</span>
+        <span class="o">**</span><span class="n">style</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">style</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"color"</span><span class="p">:</span> <span class="s2">"red"</span><span class="p">,</span> <span class="s2">"marker"</span><span class="p">:</span> <span class="s2">"o"</span><span class="p">}</span>
+    <span class="n">style</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">style_common</span><span class="p">)</span>
+    <span class="n">style</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">style_pareto_front</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="p">[</span><span class="n">undominated</span><span class="p">,</span> <span class="n">x</span><span class="p">],</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="p">[</span><span class="n">undominated</span><span class="p">,</span> <span class="n">y</span><span class="p">],</span>
+        <span class="o">**</span><span class="n">style</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_axisbelow</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">xlim</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="n">xlim</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">ylim</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="n">ylim</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Objective </span><span class="si">{</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Objective </span><span class="si">{</span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">ax</span></div>
+
+
+
+<div class="viewcode-block" id="plot_pareto_front_all">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.plot_pareto_front_all">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">plot_pareto_front_all</span><span class="p">(</span>
+    <span class="n">history</span><span class="p">,</span>
+    <span class="n">steps_begin</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">steps_end</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">xlim</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">ylim</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">grid</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">style_common</span><span class="p">:</span> <span class="nb">dict</span><span class="o">=</span><span class="p">{},</span>
+    <span class="n">style_pareto_front</span><span class="p">:</span> <span class="nb">dict</span><span class="o">=</span><span class="p">{},</span>
+    <span class="n">style_dominated</span><span class="p">:</span> <span class="nb">dict</span><span class="o">=</span><span class="p">{},</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Plot the Pareto front of the history for all pairs of objectives.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    history: History</span>
+<span class="sd">        The history of the search.</span>
+<span class="sd">    steps_begin: int, optional</span>
+<span class="sd">        The index (inclusive) of the step to begin plotting.</span>
+<span class="sd">        If None, plot from the beginning.</span>
+<span class="sd">    steps_end: int, optional</span>
+<span class="sd">        The index (exclusive) of the step to end plotting.</span>
+<span class="sd">        If None, plot until the end.</span>
+<span class="sd">    ax: matplotlib.axes.Axes, optional</span>
+<span class="sd">        The axes to plot on. If None, a new figure is created.</span>
+<span class="sd">    xlim: tuple, optional</span>
+<span class="sd">        The x-axis limits. If None, the limits are determined automatically.</span>
+<span class="sd">    ylim: tuple, optional</span>
+<span class="sd">        The y-axis limits. If None, the limits are determined automatically.</span>
+<span class="sd">    grid: bool, default=True</span>
+<span class="sd">        Whether to plot the grid.</span>
+<span class="sd">    style_common: dict, optional</span>
+<span class="sd">        The common setting for plotting the points.</span>
+<span class="sd">    style_pareto_front: dict, optional</span>
+<span class="sd">        The setting for plotting the Pareto front.</span>
+<span class="sd">    style_dominated: dict, optional</span>
+<span class="sd">        The setting for plotting the dominated points.</span>
+
+<span class="sd">    Note</span>
+<span class="sd">    ====</span>
+<span class="sd">    - Items in style_* are passed to the `scatter` method of matplotlib.pyplot.</span>
+<span class="sd">    - For each item, style_pareto_front and style_dominated are higher priority than style_common.</span>
+<span class="sd">    - By default, the marker is "o".</span>
+<span class="sd">    - By default, the color is "blue" for dominated points and "red" for Pareto front.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+    <span class="n">nobj</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">fx</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">nmatrix</span> <span class="o">=</span> <span class="n">nobj</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="k">if</span> <span class="n">ax</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span>
+            <span class="n">nmatrix</span><span class="p">,</span>
+            <span class="n">nmatrix</span><span class="p">,</span>
+            <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">5</span> <span class="o">*</span> <span class="n">nmatrix</span><span class="p">,</span> <span class="mi">5</span> <span class="o">*</span> <span class="n">nmatrix</span><span class="p">),</span>
+            <span class="n">sharex</span><span class="o">=</span><span class="s2">"col"</span><span class="p">,</span>
+            <span class="n">sharey</span><span class="o">=</span><span class="s2">"row"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="n">ax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="n">ax</span><span class="p">]])</span>
+    <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nmatrix</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nmatrix</span><span class="p">):</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">col</span>
+            <span class="n">j</span> <span class="o">=</span> <span class="n">row</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">i</span> <span class="o">&gt;=</span> <span class="n">j</span><span class="p">:</span>
+                <span class="n">ax</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">plot_pareto_front</span><span class="p">(</span>
+                <span class="n">history</span><span class="p">,</span>
+                <span class="n">x</span><span class="o">=</span><span class="n">i</span><span class="p">,</span>
+                <span class="n">y</span><span class="o">=</span><span class="n">j</span><span class="p">,</span>
+                <span class="n">steps_begin</span><span class="o">=</span><span class="n">steps_begin</span><span class="p">,</span>
+                <span class="n">steps_end</span><span class="o">=</span><span class="n">steps_end</span><span class="p">,</span>
+                <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">],</span>
+                <span class="n">xlim</span><span class="o">=</span><span class="n">xlim</span><span class="p">,</span>
+                <span class="n">ylim</span><span class="o">=</span><span class="n">ylim</span><span class="p">,</span>
+                <span class="n">grid</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
+                <span class="n">style_common</span><span class="o">=</span><span class="n">style_common</span><span class="p">,</span>
+                <span class="n">style_pareto_front</span><span class="o">=</span><span class="n">style_pareto_front</span><span class="p">,</span>
+                <span class="n">style_dominated</span><span class="o">=</span><span class="n">style_dominated</span><span class="p">,</span>
+            <span class="p">)</span>
+
+    <span class="c1"># Remove redundant labels</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nmatrix</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nmatrix</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">row</span> <span class="o">&lt;</span> <span class="n">nmatrix</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">ax</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">col</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">ax</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ax</span></div>
+
+
+
+<div class="viewcode-block" id="show_search_results">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.show_search_results">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">show_search_results</span><span class="p">(</span><span class="n">history</span><span class="p">,</span> <span class="n">N</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Print a summary of the last ``N`` single-objective search steps.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    history: History</span>
+<span class="sd">        The search history.</span>
+<span class="sd">    N: int</span>
+<span class="sd">        Number of most recent steps to display. Capped at the total number of</span>
+<span class="sd">        searches performed so far.</span>
+<span class="sd">    """</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">history</span><span class="o">.</span><span class="n">total_num_search</span><span class="p">)</span>
+    <span class="n">history</span><span class="o">.</span><span class="n">show_search_results</span><span class="p">(</span><span class="n">n</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="show_search_results_mo">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.show_search_results_mo">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">show_search_results_mo</span><span class="p">(</span><span class="n">history</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">disp_pareto_set</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Print a summary of the last ``N`` multi-objective search steps.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    history: History</span>
+<span class="sd">        The multi-objective search history.</span>
+<span class="sd">    N: int</span>
+<span class="sd">        Number of most recent steps to display. Capped at the total number of</span>
+<span class="sd">        searches performed so far.</span>
+<span class="sd">    disp_pareto_set: bool, default=False</span>
+<span class="sd">        If True, also display the current Pareto set.</span>
+<span class="sd">    """</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">history</span><span class="o">.</span><span class="n">total_num_search</span><span class="p">)</span>
+    <span class="n">history</span><span class="o">.</span><span class="n">show_search_results_mo</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">disp_pareto_set</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="score_name">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.score_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">score_name</span><span class="p">(</span><span class="n">score</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return the display name of an acquisition function.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    score : str or callable</span>
+<span class="sd">        Acquisition function name, function or callable object.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The string itself, its name attribute, its function name, or its</span>
+<span class="sd">        class name, in that order of preference.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">score</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">score</span><span class="o">.</span><span class="n">name</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">score</span><span class="o">.</span><span class="vm">__name__</span>
+    <span class="k">return</span> <span class="nb">type</span><span class="p">(</span><span class="n">score</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span></div>
+
+
+
+<div class="viewcode-block" id="show_start_message_multi_search">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.show_start_message_multi_search">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">show_start_message_multi_search</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">score</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Print the header announcing a multiple-probe search step.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    N: int</span>
+<span class="sd">        Zero-based index of the current search round; the printed index is</span>
+<span class="sd">        ``N + 1``.</span>
+<span class="sd">    score: str, optional</span>
+<span class="sd">        Name of the acquisition function. If None, ``"random"`` is shown.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">score</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="s2">"random"</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">N</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">:</span><span class="s2">04</span><span class="si">}</span><span class="s2">-th multiple probe search (</span><span class="si">{</span><span class="n">score</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="show_interactive_mode">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.show_interactive_mode">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">show_interactive_mode</span><span class="p">(</span><span class="n">simulator</span><span class="p">,</span> <span class="n">history</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Print a message when an interactive search session starts.</span>
+
+<span class="sd">    The message is shown only at the very first step (empty history) of an</span>
+<span class="sd">    interactive run, i.e. when no simulator is provided.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    simulator: callable or None</span>
+<span class="sd">        The simulator, or None for interactive mode.</span>
+<span class="sd">    history: History</span>
+<span class="sd">        The search history.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">simulator</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">history</span><span class="o">.</span><span class="n">total_num_search</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"interactive mode starts ... </span><span class="se">\n</span><span class="s2"> "</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="is_feasible">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.is_feasible">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_feasible</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">X</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Evaluate a constraint on a set of points.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    constraint: callable or None</span>
+<span class="sd">        Function from an array of shape (N, d) to a boolean array of N elements</span>
+<span class="sd">        (True for feasible points). If None, every point is feasible.</span>
+<span class="sd">    X: np.ndarray</span>
+<span class="sd">        Points to be judged, of shape (N, d).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    =======</span>
+<span class="sd">    np.ndarray</span>
+<span class="sd">        Boolean array of shape (N,).</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ======</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If ``constraint`` does not return one boolean per point.</span>
+<span class="sd">    """</span>
+    <span class="n">N</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">constraint</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">constraint</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">ok</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="c1"># the values of the constraint functions (g(X) instead of g(X) &lt;= 0)</span>
+        <span class="c1"># must not pass silently as "non-zero is feasible"</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"ERROR: constraint must return booleans (True for feasible points), but returned values of dtype </span><span class="si">{</span><span class="n">ok</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">ok</span> <span class="o">=</span> <span class="n">ok</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">ok</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">N</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"ERROR: constraint must return one boolean per point, but got </span><span class="si">{</span><span class="n">ok</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2"> values for </span><span class="si">{</span><span class="n">N</span><span class="si">}</span><span class="s2"> points"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">ok</span></div>
+
+
+
+<div class="viewcode-block" id="sample_feasible">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.sample_feasible">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">sample_feasible</span><span class="p">(</span><span class="n">draw</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">constraint</span><span class="p">,</span> <span class="n">max_trials_per_point</span><span class="o">=</span><span class="mi">10000</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Draw feasible points by rejection sampling.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    draw: callable</span>
+<span class="sd">        Function from an integer n to an array of shape (n, d) of random points.</span>
+<span class="sd">        This is the only place where random numbers are consumed.</span>
+<span class="sd">    N: int</span>
+<span class="sd">        Number of feasible points to be drawn.</span>
+<span class="sd">    constraint: callable or None</span>
+<span class="sd">        See :func:`is_feasible`.</span>
+<span class="sd">    max_trials_per_point: int</span>
+<span class="sd">        Sampling is given up after ``max_trials_per_point * N`` points are drawn.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    =======</span>
+<span class="sd">    np.ndarray or None</span>
+<span class="sd">        Feasible points of shape (N, d), in the order they are drawn.</span>
+<span class="sd">        None if N feasible points are not found within the limit.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    =====</span>
+<span class="sd">    The first batch has N points, so a constraint which is always satisfied</span>
+<span class="sd">    consumes the same random numbers as the sampling without constraints.</span>
+<span class="sd">    """</span>
+    <span class="n">max_trials</span> <span class="o">=</span> <span class="n">max_trials_per_point</span> <span class="o">*</span> <span class="n">N</span>
+    <span class="n">accepted</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">num_accepted</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">num_trials</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">batch</span> <span class="o">=</span> <span class="n">N</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="n">draw</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
+        <span class="n">ok</span> <span class="o">=</span> <span class="n">is_feasible</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">X</span><span class="p">)</span>
+        <span class="n">accepted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="n">ok</span><span class="p">])</span>
+        <span class="n">num_accepted</span> <span class="o">+=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">ok</span><span class="p">))</span>
+        <span class="n">num_trials</span> <span class="o">+=</span> <span class="n">batch</span>
+        <span class="k">if</span> <span class="n">num_accepted</span> <span class="o">&gt;=</span> <span class="n">N</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">(</span><span class="n">accepted</span><span class="p">)[</span><span class="mi">0</span><span class="p">:</span><span class="n">N</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">num_trials</span> <span class="o">&gt;=</span> <span class="n">max_trials</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="c1"># size of the next batch from the acceptance ratio so far</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">num_accepted</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">num_trials</span>
+        <span class="n">batch</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="mf">1.2</span> <span class="o">*</span> <span class="p">(</span><span class="n">N</span> <span class="o">-</span> <span class="n">num_accepted</span><span class="p">)</span> <span class="o">/</span> <span class="n">ratio</span><span class="p">))</span>
+        <span class="n">batch</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">max_trials</span> <span class="o">-</span> <span class="n">num_trials</span><span class="p">,</span> <span class="mi">100000</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="length_vector">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.length_vector">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">length_vector</span><span class="p">(</span><span class="n">t</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return the number of elements of ``t``.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    t: array-like or scalar</span>
+<span class="sd">        Input object.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    =======</span>
+<span class="sd">    int</span>
+<span class="sd">        ``len(t)`` if ``t`` is sized, otherwise 1 (treating ``t`` as a scalar).</span>
+<span class="sd">    """</span>
+    <span class="n">N</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="s2">"__len__"</span><span class="p">)</span> <span class="k">else</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">N</span></div>
+
+
+
+<div class="viewcode-block" id="finite_mask">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.finite_mask">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">finite_mask</span><span class="p">(</span><span class="n">t</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return the mask of valid (finite) observations.</span>
+
+<span class="sd">    An observation is valid when all of its objective values are finite;</span>
+<span class="sd">    a NaN or an infinite value marks a failed evaluation.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    t: numpy.ndarray</span>
+<span class="sd">        N dimensional array (single objective) or N x k dimensional array</span>
+<span class="sd">        (k objectives) of objective values.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    mask: numpy.ndarray of bool, shape (N,)</span>
+<span class="sd">        True for valid observations, False for failed ones.</span>
+<span class="sd">    """</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">ndim</span><span class="p">)))</span></div>
+
+
+
+<div class="viewcode-block" id="mask_rows">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.mask_rows">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">mask_rows</span><span class="p">(</span><span class="n">Z</span><span class="p">,</span> <span class="n">mask</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Select the observations given by mask from a basis array Z.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    Z: numpy.ndarray or None</span>
+<span class="sd">        (N, n) array, or (k, N, n) array (one basis per objective), or None.</span>
+<span class="sd">    mask: numpy.ndarray of bool, shape (N,)</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    numpy.ndarray or None</span>
+<span class="sd">        Z restricted to the rows where mask is True (None if Z is None).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">Z</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">Z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">Z</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">Z</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Z</span><span class="p">[:,</span> <span class="n">mask</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="k">return</span> <span class="n">Z</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="require_finite">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.require_finite">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">require_finite</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">max_shown</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raise an error if t contains a failed (non-finite) observation.</span>
+
+<span class="sd">    For the policies with a continuous search space. A failed point cannot</span>
+<span class="sd">    be removed from a continuous search space, and hence it would be</span>
+<span class="sd">    proposed again and again if it were only excluded from the training data.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    X: numpy.ndarray</span>
+<span class="sd">        N x d dimensional array. The inputs of the observations.</span>
+<span class="sd">    t: numpy.ndarray</span>
+<span class="sd">        N x k dimensional array. The objective values of the observations.</span>
+<span class="sd">    max_shown: int</span>
+<span class="sd">        The maximum number of the failed observations shown in the message.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If any objective value is NaN or +-Inf.</span>
+<span class="sd">    """</span>
+    <span class="n">valid</span> <span class="o">=</span> <span class="n">finite_mask</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">valid</span><span class="p">):</span>
+        <span class="k">return</span>
+
+    <span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+    <span class="n">failed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="o">~</span><span class="n">valid</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"  X = </span><span class="si">{</span><span class="n">X</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="si">}</span><span class="s2">, t = </span><span class="si">{</span><span class="n">t</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">failed</span><span class="p">[:</span><span class="n">max_shown</span><span class="p">]]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">failed</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_shown</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  ... (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">failed</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">max_shown</span><span class="si">}</span><span class="s2"> more)"</span><span class="p">)</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"Non-finite objective value (NaN or +-Inf) is given for "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">failed</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">valid</span><span class="p">)</span><span class="si">}</span><span class="s2"> point(s):</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+        <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">Failed evaluations are not supported in continuous search spaces"</span>
+        <span class="s2">" (range policies), because a failed point would be proposed again."</span>
+        <span class="s2">" Return a finite penalty value suitable for your problem"</span>
+        <span class="s2">" from the simulator instead."</span>
+        <span class="s2">" Nothing has been written to the history."</span>
+    <span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="require_training_data">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.require_training_data">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">require_training_data</span><span class="p">(</span><span class="n">training</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raise an error if there is no observation to train the predictor with.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    training: physbo.Variable</span>
+<span class="sd">        The training dataset.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If the training dataset is empty.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">training</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">training</span><span class="o">.</span><span class="n">X</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">training</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"No valid observation is available for Bayesian optimization."</span>
+            <span class="s2">" Add observations with finite objective values"</span>
+            <span class="s2">" (e.g., by random_search) before calling bayes_search."</span>
+        <span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="is_learning">
+<a class="viewcode-back" href="../../../api/physbo.search.utility.html#physbo.search.utility.is_learning">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_learning</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">interval</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Decide whether to (re)learn the hyperparameters at search step ``n``.</span>
+
+<span class="sd">    Arguments</span>
+<span class="sd">    =========</span>
+<span class="sd">    n: int</span>
+<span class="sd">        Zero-based index of the current search step.</span>
+<span class="sd">    interval: int</span>
+<span class="sd">        Hyperparameter learning interval.</span>
+
+<span class="sd">        * ``interval == 0``: learn only at the first step (``n == 0``).</span>
+<span class="sd">        * ``interval &gt; 0``: learn every ``interval`` steps.</span>
+<span class="sd">        * ``interval &lt; 0``: never learn.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    =======</span>
+<span class="sd">    bool</span>
+<span class="sd">        True if hyperparameters should be learned at this step.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">interval</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span>
+    <span class="k">elif</span> <span class="n">interval</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">mod</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">interval</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2020-, PHYSBO developers.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  
+
+
+
+
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> Read the Docs</span>
+    v: v3.3.0
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl>
+      <dt>Languages</dt>
+      
+        
+        <dd>
+        <strong>
+          <a href="../../../../../v3.3.0/en/_modules/physbo/search/utility.html">en</a>
+        </strong>
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../v3.3.0/ja/_modules/physbo/search/utility.html">ja</a>
+        
+        </dd>
+      
+
+      <dt>Branches</dt>
+      
+        
+        <dd>
+        
+          <a href="../../../../../develop/en/_modules/physbo/search/utility.html">develop</a>
+        
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../../../master/en/_modules/physbo/search/utility.html">master</a>
+        
+        </dd>
+      
+
+      <dt>Tags</dt>
+      
+        
+        <dd>
+        <strong>
+        <a href="../../../../../v3.3.0/en/_modules/physbo/search/utility.html">v3.3.0</a>
+        </strong>
+        </dd>
+      
+
+    </dl>
+  </div>
+</div>
+ <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

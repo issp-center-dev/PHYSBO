@@ -1,0 +1,431 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="ja" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>physbo.search.score_multi module &mdash; PHYSBO 3.3.0 ドキュメント</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=edec8d6d" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=a7a22ab0"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/translations.js?v=4755f45a"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="索引" href="../genindex.html" />
+    <link rel="search" title="検索" href="../search.html" />
+    <link rel="next" title="physbo.search.utility module" href="physbo.search.utility.html" />
+    <link rel="prev" title="physbo.search.score module" href="physbo.search.score.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html">
+            
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">はじめに</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">基本的な使用方法</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebook/index.html">チュートリアル</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setconfig.html">学習の詳細設定</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../random_numbers.html">乱数と再現性</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../checkpoint.html">チェックポイントと再開</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../test_functions.html">ベンチマーク関数</a></li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="physbo.html">physbo package</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="physbo.html#subpackages">Subpackages</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="physbo.blm.html">physbo.blm package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="physbo.gp.html">physbo.gp package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="physbo.misc.html">physbo.misc package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="physbo.opt.html">physbo.opt package</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="physbo.search.html">physbo.search package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="physbo.test_functions.html">physbo.test_functions package</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="physbo.html#submodules">Submodules</a></li>
+<li class="toctree-l3"><a class="reference internal" href="physbo.html#module-physbo">Module contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../acknowledgement.html">謝辞</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">お問い合わせ</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">PHYSBO</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../api.html">PHYSBO API Reference</a></li>
+          <li class="breadcrumb-item"><a href="physbo.html">physbo package</a></li>
+          <li class="breadcrumb-item"><a href="physbo.search.html">physbo.search package</a></li>
+      <li class="breadcrumb-item active">physbo.search.score_multi module</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/api/physbo.search.score_multi.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-physbo.search.score_multi">
+<span id="physbo-search-score-multi-module"></span><h1>physbo.search.score_multi module<a class="headerlink" href="#module-physbo.search.score_multi" title="Link to this heading"></a></h1>
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.score_multi.EHVI">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">EHVI</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fmean</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fstd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pareto</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#EHVI"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.EHVI" title="Link to this definition"></a></dt>
+<dd><p>Calculate Expected Hyper-Volume Improvement (EHVI).</p>
+<p>Reference: (Couckuyt et al., 2014) Fast calculation of multiobjective probability of improvement and expected improvement criteria for Pareto optimization</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fmean</strong> (<em>numpy.ndarray</em>) -- mean of the predictive distribution, shape (N, n_obj); the first
+axis must be the N candidates, the rest is reshaped to (N, n_obj)</p></li>
+<li><p><strong>fstd</strong> (<em>numpy.ndarray</em>) -- standard deviation of the predictive distribution, any shape with
+N * n_obj elements (reshaped to (N, n_obj))</p></li>
+<li><p><strong>pareto</strong> (<em>Pareto object</em>) -- Pareto object.  The non-dominated region is divided into cells and
+the reference points are set by default if not done yet.</p></li>
+<li><p><strong>objectives</strong> (<em>The result is the expected hypervolume improvement when the</em>)</p></li>
+<li><p><strong>deviation</strong> (<em>are independent normal variables with mean fmean and standard</em>)</p></li>
+<li><p><strong>fstd</strong></p></li>
+<li><p><strong>contribute</strong> (<em>where predictions beyond reference_max in any objective</em>)</p></li>
+<li><p><strong>between</strong> (<em>zero</em><em> (</em><em>they are not clipped</em><em>)</em><em>.  It holds only while the front lies</em>)</p></li>
+<li><p><strong>reference_max.</strong> (<em>reference_min and</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>score</strong> -- score of the candidates, shape (N,)</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="physbo.search.score_multi.ExpectedHypervolumeImprovement">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">ExpectedHypervolumeImprovement</span></span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#ExpectedHypervolumeImprovement"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.ExpectedHypervolumeImprovement" title="Link to this definition"></a></dt>
+<dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Callable hypervolume acquisition function wrapping <a class="reference internal" href="#physbo.search.score_multi.EHVI" title="physbo.search.score_multi.EHVI"><code class="xref py py-func docutils literal notranslate"><span class="pre">EHVI()</span></code></a>.</p>
+<p class="rubric">メモ</p>
+<p>Called with predictor_list, training, test and pareto as positional
+arguments. Returns scores of shape <code class="docutils literal notranslate"><span class="pre">(test.X.shape[0],)</span></code>.</p>
+<div class="admonition seealso">
+<p class="admonition-title">参考</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#physbo.search.score_multi.EHVI" title="physbo.search.score_multi.EHVI"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EHVI</span></code></a></dt><dd><p>Acquisition function using posterior means and standard deviations.</p>
+</dd>
+</dl>
+</div>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="physbo.search.score_multi.ExpectedHypervolumeImprovement.name">
+<span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'EHVI'</span></span><a class="headerlink" href="#physbo.search.score_multi.ExpectedHypervolumeImprovement.name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.score_multi.HVPI">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">HVPI</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fmean</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fstd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pareto</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#HVPI"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.HVPI" title="Link to this definition"></a></dt>
+<dd><p>Calculate Hypervolume-based Probability of Improvement (HVPI).</p>
+<p>Reference: (Couckuyt et al., 2014) Fast calculation of multiobjective probability of improvement and expected improvement criteria for Pareto optimization</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fmean</strong> (<em>numpy.ndarray</em>) -- mean of the predictive distribution, shape (N, n_obj); the first
+axis must be the N candidates, the rest is reshaped to (N, n_obj)</p></li>
+<li><p><strong>fstd</strong> (<em>numpy.ndarray</em>) -- standard deviation of the predictive distribution, any shape with
+N * n_obj elements (reshaped to (N, n_obj))</p></li>
+<li><p><strong>pareto</strong> (<em>Pareto object</em>) -- Pareto object.  The non-dominated region is divided into cells and
+reference_min is set by default if not done yet.</p></li>
+<li><p><strong>reference_min.</strong> (<em>The result holds only while the front lies above</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>score</strong> -- score of the candidates, shape (N,)</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="physbo.search.score_multi.HypervolumeProbabilityOfImprovement">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">HypervolumeProbabilityOfImprovement</span></span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#HypervolumeProbabilityOfImprovement"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.HypervolumeProbabilityOfImprovement" title="Link to this definition"></a></dt>
+<dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Callable hypervolume acquisition function wrapping <a class="reference internal" href="#physbo.search.score_multi.HVPI" title="physbo.search.score_multi.HVPI"><code class="xref py py-func docutils literal notranslate"><span class="pre">HVPI()</span></code></a>.</p>
+<p class="rubric">メモ</p>
+<p>Called with predictor_list, training, test and pareto as positional
+arguments. Returns scores of shape <code class="docutils literal notranslate"><span class="pre">(test.X.shape[0],)</span></code>.</p>
+<div class="admonition seealso">
+<p class="admonition-title">参考</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#physbo.search.score_multi.HVPI" title="physbo.search.score_multi.HVPI"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HVPI</span></code></a></dt><dd><p>Acquisition function using posterior means and standard deviations.</p>
+</dd>
+</dl>
+</div>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="physbo.search.score_multi.HypervolumeProbabilityOfImprovement.name">
+<span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'HVPI'</span></span><a class="headerlink" href="#physbo.search.score_multi.HypervolumeProbabilityOfImprovement.name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.score_multi.TS">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">TS</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">predictor_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">test</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reduced_candidate_num</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#TS"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.TS" title="Link to this definition"></a></dt>
+<dd><p>Thompson Sampling for multi-objective optimization.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>predictor_list</strong> (<em>list</em><em> of </em><a class="reference internal" href="physbo.blm.html#physbo.blm.Predictor" title="physbo.blm.Predictor"><em>Predictor</em></a>) -- List of predictors for each objective.</p></li>
+<li><p><strong>training</strong> (<a class="reference internal" href="physbo.html#physbo.Variable" title="physbo.Variable"><em>Variable</em></a>) -- Training data containing all objectives.</p></li>
+<li><p><strong>test</strong> (<a class="reference internal" href="physbo.html#physbo.Variable" title="physbo.Variable"><em>Variable</em></a>) -- Test points.</p></li>
+<li><p><strong>alpha</strong> (<em>float</em><em>, </em><em>optional</em>) -- Scaling parameter for sampling from posterior distribution.
+Default is 1.</p></li>
+<li><p><strong>reduced_candidate_num</strong> (<em>int</em><em>, </em><em>optional</em>) -- Number of candidates to randomly select for Pareto front calculation.
+If None or less than number of test points, all points are used.
+Default is None.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>score_res</strong> -- Score array with 1 at the chosen index and 0 elsewhere.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="physbo.search.score_multi.ThompsonSampling">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">ThompsonSampling</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reduced_candidate_num</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#ThompsonSampling"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.ThompsonSampling" title="Link to this definition"></a></dt>
+<dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Callable multi-objective Thompson sampling wrapping <a class="reference internal" href="#physbo.search.score_multi.TS" title="physbo.search.score_multi.TS"><code class="xref py py-func docutils literal notranslate"><span class="pre">TS()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>alpha</strong> (<em>float</em><em>, </em><em>optional</em>) -- Posterior sampling scale. Default is 1.0.</p></li>
+<li><p><strong>reduced_candidate_num</strong> (<em>int</em><em>, </em><em>optional</em>) -- Maximum number of candidates used for Pareto front calculation.
+Default is None, which uses all candidates.</p></li>
+<li><p><strong>rng</strong> (<em>rng object</em><em>, </em><em>optional</em>) -- Random number generator for the posterior samples and the choice
+among the Pareto front; None (default) draws from the global
+<code class="docutils literal notranslate"><span class="pre">numpy.random</span></code> state. An instance given to a policy without a
+generator of its own borrows the policy's (see
+<code class="xref py py-func docutils literal notranslate"><span class="pre">physbo._rng.attach_rng()</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">参考</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#physbo.search.score_multi.TS" title="physbo.search.score_multi.TS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TS</span></code></a></dt><dd><p>Multi-objective Thompson sampling acquisition function.</p>
+</dd>
+</dl>
+</div>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="physbo.search.score_multi.ThompsonSampling.name">
+<span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'TS'</span></span><a class="headerlink" href="#physbo.search.score_multi.ThompsonSampling.name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.score_multi.resolve">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">resolve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">score</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reduced_candidate_num</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#resolve"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.resolve" title="Link to this definition"></a></dt>
+<dd><p>Resolve a multi-objective score name or return a callable unchanged.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>score</strong> (<em>str</em><em> or </em><em>callable</em>) -- &quot;EHVI&quot;, &quot;HVPI&quot;, &quot;TS&quot;, or a callable accepting predictor_list,
+training, test and pareto as positional arguments.</p></li>
+<li><p><strong>alpha</strong> (<em>float</em><em>, </em><em>optional</em>) -- Posterior sampling scale for &quot;TS&quot;. Default is 1.0.</p></li>
+<li><p><strong>reduced_candidate_num</strong> (<em>int</em><em>, </em><em>optional</em>) -- Candidate limit for &quot;TS&quot;. Default is None, using all candidates.</p></li>
+<li><p><strong>rng</strong> (<em>rng object</em><em>, </em><em>optional</em>) -- Random number generator for &quot;TS&quot;. A callable that holds a
+generator in an <code class="docutils literal notranslate"><span class="pre">rng</span></code> attribute and was not given one of its
+own (the built-in <a class="reference internal" href="#physbo.search.score_multi.ThompsonSampling" title="physbo.search.score_multi.ThompsonSampling"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThompsonSampling</span></code></a>) is attached to it
+(see <code class="xref py py-func docutils literal notranslate"><span class="pre">physbo._rng.attach_rng()</span></code>). Default is None, the global
+<code class="docutils literal notranslate"><span class="pre">numpy.random</span></code> state.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>Acquisition function. Existing callables are returned unchanged.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>callable</p>
+</dd>
+<dt class="field-even">例外<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>NotImplementedError</strong> -- If the score name is unknown.</p></li>
+<li><p><strong>TypeError</strong> -- If score is a class rather than an instance, or is neither a string
+    nor a callable.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="physbo.search.score_multi.score">
+<span class="sig-prename descclassname"><span class="pre">physbo.search.score_multi.</span></span><span class="sig-name descname"><span class="pre">score</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">predictor_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">test</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physbo/search/score_multi.html#score"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#physbo.search.score_multi.score" title="Link to this definition"></a></dt>
+<dd><p>Calculate multi-objective acquisition scores for test data.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>mode</strong> (<em>str</em><em> or </em><em>callable</em>) -- &quot;EHVI&quot;, &quot;HVPI&quot;, &quot;TS&quot;, or a callable called as
+<code class="docutils literal notranslate"><span class="pre">mode(predictor_list,</span> <span class="pre">training,</span> <span class="pre">test,</span> <span class="pre">pareto)</span></code>.</p></li>
+<li><p><strong>predictor_list</strong> (<em>list</em><em> of </em><em>predictor objects</em>) -- Predictor for each objective.</p></li>
+<li><p><strong>test</strong> (<a class="reference internal" href="physbo.html#physbo.Variable" title="physbo.Variable"><em>physbo.Variable</em></a>) -- Test inputs.</p></li>
+<li><p><strong>training</strong> (<a class="reference internal" href="physbo.html#physbo.Variable" title="physbo.Variable"><em>physbo.Variable</em></a>) -- Training dataset containing all objectives.</p></li>
+<li><p><strong>pareto</strong> (<a class="reference internal" href="physbo.search.pareto.html#physbo.search.pareto.Pareto" title="physbo.search.pareto.Pareto"><em>Pareto</em></a>) -- Required for EHVI and HVPI. Passed to callable modes, as None when
+omitted.</p></li>
+<li><p><strong>alpha</strong> (<em>float</em>) -- Posterior sampling scale for string &quot;TS&quot;. Default is 1.0.</p></li>
+<li><p><strong>reduced_candidate_num</strong> (<em>int</em><em> or </em><em>None</em>) -- Required candidate limit for string &quot;TS&quot;; None uses all candidates.
+Callable modes ignore this parameter and alpha.</p></li>
+<li><p><strong>rng</strong> (<em>rng object</em>) -- Random number generator for string &quot;TS&quot; (default: the global
+<code class="docutils literal notranslate"><span class="pre">numpy.random</span></code> state); a callable mode draws from its own.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>Acquisition scores of shape <code class="docutils literal notranslate"><span class="pre">(test.X.shape[0],)</span></code>.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="physbo.search.score.html" class="btn btn-neutral float-left" title="physbo.search.score module" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="physbo.search.utility.html" class="btn btn-neutral float-right" title="physbo.search.utility module" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2020-, PHYSBO developers.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  
+
+
+
+
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> Read the Docs</span>
+    v: v3.3.0
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl>
+      <dt>Languages</dt>
+      
+        
+        <dd>
+        
+          <a href="../../../v3.3.0/en/api/physbo.search.score_multi.html">en</a>
+        
+        </dd>
+      
+        
+        <dd>
+        <strong>
+          <a href="../../../v3.3.0/ja/api/physbo.search.score_multi.html">ja</a>
+        </strong>
+        </dd>
+      
+
+      <dt>Branches</dt>
+      
+        
+        <dd>
+        
+          <a href="../../../develop/ja/api/physbo.search.score_multi.html">develop</a>
+        
+        </dd>
+      
+        
+        <dd>
+        
+          <a href="../../../master/ja/api/physbo.search.score_multi.html">master</a>
+        
+        </dd>
+      
+
+      <dt>Tags</dt>
+      
+        
+        <dd>
+        <strong>
+        <a href="../../../v3.3.0/ja/api/physbo.search.score_multi.html">v3.3.0</a>
+        </strong>
+        </dd>
+      
+
+    </dl>
+  </div>
+</div>
+ <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
