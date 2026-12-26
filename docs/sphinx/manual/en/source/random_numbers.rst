@@ -87,7 +87,9 @@ In a parallel run (a communicator passed as ``comm``), give the same
 ``rng`` specification to the policy on every rank. The quantities that
 all ranks must agree on are drawn on rank 0 and broadcast: the
 hyperparameters of the model, the random Fourier basis, the posterior
-sample of Thompson sampling with the Bayesian linear model, the virtual
+sample of Thompson sampling with the Bayesian linear model in discrete
+policies, the fixed function samples of ``range`` and ``range_unified``
+(including those with a Gaussian process), the virtual
 observations of a multi-point proposal, the unified objective of the
 unified policies (for which ParEGO draws its weights), the point returned
 by the random optimizer, the random points of
@@ -99,17 +101,30 @@ random number streams of the ranks do not stay in step with each other
 (rank 0 draws more than the others); this is harmless, because every
 quantity that affects the search on more than one rank is broadcast.
 
-With the Bayesian linear model (``num_rand_basis > 0``), Thompson
-sampling therefore proposes the same points as a serial run with the
-same seed, whatever the number of ranks. With the Gaussian process
-predictor (``num_rand_basis == 0``) the posterior sample has no finite
-representation that could be broadcast, so each rank samples the
-posterior of its own candidates only: the correlations between
-candidates on different ranks are ignored, and the proposals depend on
-the number of ranks. For Thompson sampling in parallel runs the Bayesian
-linear model is recommended.
+For ``range`` and ``range_unified``, rank 0 draws the fixed function
+samples for Thompson sampling and broadcasts them before optimization,
+with either a Gaussian process or a Bayesian linear model. Errors while
+drawing samples propagate to every rank. Evaluating a sample requires no
+collective communication.
 
-``get_score`` with ``parallel=True`` (the default) splits the candidates
-over the ranks and draws the Thompson sample on rank 0; with
-``parallel=False`` each rank scores the candidates it was given with a
-sample of its own.
+For discrete policies with a Bayesian linear model (``num_rand_basis > 0``),
+Thompson sampling proposes the same points as a serial run with the same
+seed, whatever the number of ranks. With a Gaussian process predictor
+(``num_rand_basis == 0``), each rank samples the posterior of its own
+candidates. Correlations between candidates on different ranks are ignored,
+so the proposals depend on the number of ranks. For Thompson sampling in
+parallel discrete searches, the Bayesian linear model is recommended.
+
+Direct calls to ``get_score`` draw a new sample on each call. In discrete
+policies, ``parallel=True`` (the default) splits the candidates over the
+ranks and shares BLM weights drawn on rank 0; GP samples are drawn locally.
+With ``parallel=False``, each rank draws its own sample for either model.
+In ``range`` and ``range_unified``, each rank draws its own sample for
+either model, even with ``parallel=True``.
+
+Fixed samples are local to a proposal and are not saved in checkpoints.
+Saving and resuming at step boundaries reproduces an uninterrupted run
+when sampling uses the policy's random number generator. Supply the same
+score settings when resuming. The ``num_basis`` setting and the state of a
+random number generator explicitly supplied to ``ThompsonSampling`` are
+not saved in policy checkpoints, so users must manage that generator's state.

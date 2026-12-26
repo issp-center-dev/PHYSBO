@@ -39,20 +39,29 @@ def test_benchmark_smoke(score, unify_method_name, use_range):
         nrand_basis_TS=50,
         unify_method_name=unify_method_name,
     )
-    vid, elapsed_time, num_bayes = common.benchmark(
-        fn=fn,
-        score=params["score"],
-        num_random_search=5,
-        num_bayes_search=2,
-        num_bayes_search_set=1,
-        nrand_basis=params["nrand_basis"],
-        N=11,
-        seed=12345,
-        output_dir="",
-        pdffilename_prefix=None,
-        optimizer=params["optimizer"],
-        unify_method=params["unify_method"],
-    )
+
+    def run():
+        return common.benchmark(
+            fn=fn,
+            score=params["score"],
+            num_random_search=5,
+            num_bayes_search=2,
+            num_bayes_search_set=1,
+            nrand_basis=params["nrand_basis"],
+            N=11,
+            seed=12345,
+            output_dir="",
+            pdffilename_prefix=None,
+            optimizer=params["optimizer"],
+            unify_method=params["unify_method"],
+        )
+
+    if use_range and unify_method_name == "None" and score == "TS":
+        # range_multi has no Thompson sampling (issue #144)
+        with pytest.raises(ValueError, match="Thompson sampling"):
+            run()
+        return
+    vid, elapsed_time, num_bayes = run()
     assert len(vid) == 1
     assert len(elapsed_time) == 1
     assert num_bayes == [2]

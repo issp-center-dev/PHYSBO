@@ -1068,6 +1068,73 @@ def check_proposal_without_virtual_observations():
     log("proposals without virtual observations: OK")
 
 
+class _RecordingGridOptimizer(_GridOptimizer):
+    """The grid optimizer, keeping the values of the function at the points
+    of the grid for every call (every point proposed), on each process."""
+
+    def __init__(self):
+        super().__init__()
+        self.values = []
+
+    def __call__(self, fn, mpicomm=None):
+        values = np.array([fn(x) for x in self.points], dtype=float)
+        self.values.append(values)
+        return self.points[int(np.argmax(values))]
+
+
+def check_range_ts_score_is_the_same_function_on_every_rank():
+    """Thompson sampling in range and range_unified (issue #163): while a
+    point is proposed, every process maximizes the same posterior sample,
+    with a Gaussian process as with a Bayesian linear model, for the first
+    point of a step and for the following ones (the mean over the models
+    with virtual observations). Every process evaluates the score at all
+    the points of a grid; the values must be identical between the
+    processes, although their generators differ."""
+    failed = []
+    for kind in ("range", "range_unified"):
+        for num_rand_basis in (0, 20):
+            kwargs = {} if kind == "range" else {"num_objectives": 2}
+            rng = 4711 if comm.rank == 0 else 9000 + comm.rank
+            policy = getattr(physbo.search, kind).Policy(
+                min_X=[-1.0, -1.0], max_X=[1.0, 1.0], comm=comm, rng=rng, **kwargs
+            )
+            policy.config.search.multi_probe_num_sampling = 2
+            objective = f if kind == "range" else f_multi
+            search = {}
+            if kind == "range_unified":
+                search["unify_method"] = physbo.search.unify.NDS(num_objectives=2)
+            policy.random_search(max_num_probes=6, simulator=objective, is_disp=False)
+            optimizer = _RecordingGridOptimizer()
+            policy.bayes_search(
+                max_num_probes=1,
+                num_search_each_probe=2,
+                simulator=None,
+                score="TS",
+                num_rand_basis=num_rand_basis,
+                optimizer=optimizer,
+                is_disp=False,
+                **search,
+            )
+            if len(optimizer.values) != 2:
+                raise AssertionError(
+                    f"{kind}: optimizer called {len(optimizer.values)} times"
+                )
+            for n, which in enumerate(["first", "second"]):
+                label = (
+                    f"TS score of the {which} point of a step "
+                    f"({kind}, num_rand_basis={num_rand_basis})"
+                )
+                values = optimizer.values[n]
+                if not (np.all(np.isfinite(values)) and np.ptp(values) > 0.0):
+                    raise AssertionError(f"{label} is not finite or is constant")
+                gathered = comm.allgather(values)
+                if not all(np.array_equal(gathered[0], v) for v in gathered[1:]):
+                    failed.append(label)
+    if failed:
+        raise AssertionError("differs between ranks: " + "; ".join(failed))
+    log("range TS score is the same function on every rank: OK")
+
+
 def _raised(fn):
     """(name of the exception, message) of what fn() raises on this
     process, gathered over the processes; None where it did not raise."""
@@ -1222,6 +1289,7 @@ def main():
     check_proposal_without_virtual_observations()
     check_policy_without_communicator_is_refused()
     check_checkpoint_is_refused_on_every_rank()
+    check_range_ts_score_is_the_same_function_on_every_rank()
     log("all MPI checks passed")
 
 

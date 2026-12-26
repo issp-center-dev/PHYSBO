@@ -80,6 +80,22 @@ exploration. A larger :math:`\beta` puts more weight on the uncertainty
 :math:`\sigma_c (\mathbf{x})` (exploration), while :math:`\beta = 0` reduces to
 greedy exploitation of the posterior mean :math:`\mu_c (\mathbf{x})`.
 
+In ``range`` and ``range_unified``, the built-in Thompson sampling score
+fixes one posterior function sample throughout each optimizer call, even in
+serial runs. Later points in a batch use one fixed sample for each model
+with virtual observations. A BLM uses sampled posterior weights. A GP
+approximates the prior sample with random features and applies the data
+correction with the exact kernel
+(pathwise conditioning; `Wilson et al., ICML 2020 <https://proceedings.mlr.press/v119/wilson20a.html>`_).
+Pass
+``physbo.search.score.ThompsonSampling(num_basis=1000)`` to set a positive
+number of features. This setting differs from ``num_rand_basis``, which
+replaces the GP with a BLM. A kernel without ``rand_expans`` raises
+``ValueError``. Only built-in ``ThompsonSampling`` instances and their
+subclasses are fixed; user callables keep their own behavior. Direct calls
+to ``get_score("TS", xs=...)`` continue to draw a new joint sample over the
+supplied points on each call.
+
 .. note::
 
    Select the acquisition function with ``score`` in ``bayes_search`` or
@@ -121,6 +137,12 @@ greedy exploitation of the posterior mean :math:`\mu_c (\mathbf{x})`.
    For multi-objective optimization (``discrete_multi`` / ``range_multi``),
    the callable is invoked as ``score(predictor_list, training, test, pareto)``;
    built-in classes are in ``physbo.search.score_multi``.
+   Thompson sampling (``"TS"``) is available in ``discrete_multi`` only:
+   it chooses a point of the Pareto front of a posterior sample over the
+   set of candidates, while ``range_multi`` scores one point at a time, so
+   ``bayes_search`` of ``range_multi`` raises ``ValueError`` for it. In a
+   continuous space, use ``"EHVI"`` or ``"HVPI"``, or ``range_unified``
+   with ``physbo.search.unify.ParEGO`` and ``score="TS"``.
 
 
 - Step3: Experiment (Simulation)

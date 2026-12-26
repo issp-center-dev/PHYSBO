@@ -205,13 +205,16 @@ class Policy(_MultiObjectiveMethods, range_single.Policy):
         simulator: callable, optional
             The simulator function.
         score: str or callable
-            EHVI, HVPI, TS, or a callable called positionally as
+            EHVI, HVPI, or a callable called positionally as
             ``score(predictor_list, training, test, pareto)`` returning a
             numpy.ndarray of shape (test.X.shape[0],), with larger values
             preferred. pareto is self.history.pareto and must be treated as
             read-only; marginal scores do not update it with virtual data.
             Empty test data skips the callable. Under MPI, the callable
             evaluates local points and must not perform collective communication.
+            Thompson sampling (TS, or an instance of
+            physbo.search.score_multi.ThompsonSampling) is not available
+            in this policy and raises ValueError; see Raises.
         interval: int, optional
             The interval number of learning the hyper parameter.
             If you set the negative value to interval, the hyper parameter learning is not performed.
@@ -241,6 +244,16 @@ class Policy(_MultiObjectiveMethods, range_single.Policy):
         Returns
         -------
         history: history object (physbo.search.range_multi.History)
+
+        Raises
+        ------
+        ValueError
+            If score is Thompson sampling. It chooses one point of the
+            Pareto front of a posterior sample over a set of candidates,
+            while this policy scores one point at a time: every point would
+            get the same score, and the search would be random. Use EHVI or
+            HVPI, or physbo.search.range_unified.Policy with
+            physbo.search.unify.ParEGO and score="TS".
         """
         score = search_score.resolve(
             score,
@@ -248,6 +261,20 @@ class Policy(_MultiObjectiveMethods, range_single.Policy):
             reduced_candidate_num=self.TS_candidate_num,
             rng=self.rng,
         )
+        if isinstance(score, search_score.ThompsonSampling):
+            # Not replaced by a scalarization of the posterior samples with
+            # random weights: that is what range_unified does with ParEGO,
+            # and a second definition of "TS" here would not choose the
+            # points as discrete_multi does (uniformly from the front).
+            # ValueError rather than TypeError: the name "TS" is refused
+            # as well, and it is the score that is not offered here.
+            raise ValueError(  # noqa: TRY004
+                "ERROR: Thompson sampling (score='TS') is not available in "
+                "range_multi.Policy.bayes_search: it scores a set of "
+                "candidates, and this policy scores one point at a time. "
+                "Use 'EHVI' or 'HVPI', or range_unified.Policy with "
+                "unify.ParEGO and score='TS'."
+            )
         if optimizer is None:
             optimizer = self._default_optimizer()
 

@@ -388,7 +388,8 @@ TS_CANDIDATES = 5
 
 
 @pytest.mark.parametrize("N", [1, 3])
-@pytest.mark.parametrize("kind", MULTI_KINDS)
+# range_multi has no Thompson sampling in bayes_search (issue #144)
+@pytest.mark.parametrize("kind", ["discrete_multi"])
 def test_bayes_search_TS_passes_TS_candidate_num(kind, N, monkeypatch):
     """score="TS": every score_multi.TS call in bayes_search gets reduced_candidate_num=TS_candidate_num."""
     policy = make_policy(kind)

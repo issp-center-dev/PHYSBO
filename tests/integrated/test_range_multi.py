@@ -50,7 +50,6 @@ class TestRangeMulti:
         [
             ("EHVI", 0.21186716996705868),
             ("HVPI", 0.2517842814632759),
-            ("TS", 0.13505409808944357),
         ],
     )
     def test_multi_objective(self, score, vid_ref, assert_reference):
@@ -66,7 +65,6 @@ class TestRangeMulti:
         [
             ("EHVI", 0.22722097654091666),
             ("HVPI", 0.22381132051342423),
-            ("TS", 0.16007470367651644),
         ],
     )
     def test_multi_objective_rand(self, score, vid_ref, assert_reference):
@@ -75,3 +73,52 @@ class TestRangeMulti:
         vid = res.pareto.volume_in_dominance([-1, -1], [0, 0])
         assert_reference(vid, vid_ref, score)
         self.policy.get_score(score, xs=np.array([[0.0, 0.0]]))
+
+
+def _two_objectives(x):
+    x = np.atleast_2d(x)
+    return np.c_[-np.sum((x - 0.25) ** 2, axis=1), -np.sum((x - 0.75) ** 2, axis=1)]
+
+
+@pytest.mark.parametrize(
+    "make_score",
+    [
+        lambda: "TS",
+        lambda: physbo.search.score_multi.ThompsonSampling(),
+    ],
+    ids=["name", "instance"],
+)
+def test_bayes_search_refuses_thompson_sampling(make_score):
+    """Thompson sampling gives every single point the same score (issue
+    #144), so bayes_search refuses it before anything is searched."""
+    policy = physbo.search.range_multi.Policy(
+        min_X=np.zeros(2), max_X=np.ones(2), num_objectives=2, rng=0
+    )
+    policy.random_search(max_num_probes=4, simulator=_two_objectives, is_disp=False)
+
+    with pytest.raises(ValueError, match="Thompson sampling"):
+        policy.bayes_search(
+            max_num_probes=1,
+            simulator=_two_objectives,
+            score=make_score(),
+            is_disp=False,
+        )
+
+    assert policy.history.total_num_search == 4
+
+
+def test_get_score_keeps_thompson_sampling_on_a_set_of_points():
+    """On a set of points TS is defined: one point of the Pareto front of
+    the posterior sample gets 1, the others 0."""
+    policy = physbo.search.range_multi.Policy(
+        min_X=np.zeros(2), max_X=np.ones(2), num_objectives=2, rng=0
+    )
+    policy.random_search(max_num_probes=4, simulator=_two_objectives, is_disp=False)
+    policy.bayes_search(
+        max_num_probes=1, simulator=_two_objectives, score="HVPI", is_disp=False
+    )
+
+    xs = np.random.default_rng(1).random((10, 2))
+    score = policy.get_score("TS", xs=xs)
+
+    assert sorted(score.tolist()) == [0.0] * 9 + [1.0]

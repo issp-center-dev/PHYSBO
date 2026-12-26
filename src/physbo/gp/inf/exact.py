@@ -10,6 +10,13 @@ import scipy
 import scipy.linalg
 from ... import misc
 
+# Added to the diagonal of the covariance of the training data before its
+# Cholesky factorization. Not a literal at each use: the function sample of
+# the model adds noise of the same variance, and a value that differs from
+# the one in the prepared factor gives a sample of the wrong variance
+# without any error.
+JITTER = 1e-8
+
 
 def eval_marlik(gp, X, t, params=None):
     """
@@ -39,7 +46,7 @@ def eval_marlik(gp, X, t, params=None):
     G = gp.prior.get_cov(X, params=prior_params)
     B = gp.lik.get_cov(ndata, params=lik_params)
 
-    A = G + B + 1e-8 * np.identity(ndata)
+    A = G + B + JITTER * np.identity(ndata)
     res = t - fmu
     U = scipy.linalg.cholesky(A, check_finite=False)
     alpha = scipy.linalg.solve_triangular(
@@ -81,7 +88,7 @@ def get_grad_marlik(gp, X, t, params=None):
     G = gp.prior.get_cov(X, params=prior_params)
     B = gp.lik.get_cov(ndata, lik_params)
 
-    A = G + B + 1e-8 * np.identity(ndata)
+    A = G + B + JITTER * np.identity(ndata)
     U = scipy.linalg.cholesky(A, check_finite=False)
     res = t - fmu
     alpha = misc.gauss_elim(U, res)
@@ -153,7 +160,7 @@ def prepare(gp, X, t, params=None):
     G = gp.prior.get_cov(X, params=prior_params)
     fmu = gp.prior.get_mean(ndata, params=prior_params)
     B = gp.lik.get_cov(ndata, params=lik_params)
-    A = G + B + 1e-8 * np.identity(ndata)
+    A = G + B + JITTER * np.identity(ndata)
     U = scipy.linalg.cholesky(A, check_finite=False)
     residual = t - fmu
     alpha = misc.gauss_elim(U, residual)

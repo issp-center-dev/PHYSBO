@@ -11,7 +11,7 @@ from physbo.search.optimize.random import Optimizer as RandomOptimizer
 
 # score = "HVPI"
 score = "EHVI"
-# score = "TS"
+# "TS" is not available in range_multi (it needs a set of candidates)
 
 num_rand_basis = 0
 num_search_each_probe = 1

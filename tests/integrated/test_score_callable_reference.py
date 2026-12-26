@@ -25,14 +25,19 @@ cases give rng=GENERATOR_SEED to the constructor (Generator mode) and were
 recorded with develop 64c02431 in the same environment, as regression tests
 for the restructuring of the policies.
 
+The Thompson sampling cases of range and range_unified were recorded again
+when the posterior sample was fixed for the duration of a proposal (#163):
+until then a new sample was drawn at every evaluation of the score, and the
+old values pinned that defect. They also pin the order in which the function
+sample of the Gaussian process draws its random numbers.
+
 With only four initial points the initial hyperparameter search often ends
 with the kernel width at its lower bound; the posterior is then constant
 away from the training points, every sample of the random optimizer gets
 the same score, and the case pins the random stream but not the
 acquisition function. GENERATOR_SEED was chosen so that this does not
 happen in the generator cases, and the range cases check that the scores
-of the optimizer's samples do not all tie (except where they do by
-construction, see _ties_expected).
+of the optimizer's samples do not all tie.
 """
 
 import warnings
@@ -116,7 +121,7 @@ CASES = (
     + [("range_unified", s, n, "gp") for s in ["EI", "TS"] for n in [1, 2]]
     + [("discrete_multi", s, n, "gp") for s in ["EHVI", "HVPI", "TS"] for n in [1, 2]]
     + [("discrete_multi", "TS", n, "reduced") for n in [1, 2]]
-    + [("range_multi", s, n, "gp") for s in ["EHVI", "HVPI", "TS"] for n in [1, 2]]
+    + [("range_multi", s, n, "gp") for s in ["EHVI", "HVPI"] for n in [1, 2]]
     # Generator mode (rng=SEED given to the constructor instead of set_seed);
     # "generator-blm" with the BLM predictor
     + [
@@ -128,7 +133,6 @@ CASES = (
         ("discrete_multi", "TS", 1, "generator"),
         ("discrete_unified", "TS", 2, "generator"),
         ("range_unified", "EI", 2, "generator"),
-        ("range_multi", "TS", 2, "generator"),
     ]
 )
 
@@ -201,14 +205,6 @@ def _run_case(case):
     return chosen, fx, distinct
 
 
-def _ties_expected(case):
-    """Multi-objective TS scores one point at a time in the range policies,
-    so every sample of the optimizer gets the same score (issue #144): these
-    cases pin the random stream only. Strict, so that the fix shows up here."""
-    kind, score, _, _ = case
-    return kind == "range_multi" and score == "TS"
-
-
 def _is_stochastic(case):
     _, score, N, _ = case
     return score == "TS" or N > 1
@@ -274,12 +270,12 @@ REFERENCE = {
         [-0.016406020344969213, -0.021640140953501044, -0.16431470676610518, -0.002902337826732113],
     ),
     ('range', 'TS', 1, 'gp'): (
-        [[0.6931656540195079, 0.663384716182645], [0.9603662545184769, 0.4964005710409596]],
-        [-0.012697461334437124, -0.14059667907631496],
+        [[0.5510785093921181, 0.9904528570315533], [0.34773689989215995, 0.6620090663585573]],
+        [-0.15484674580739968, -0.06748179598667808],
     ),
     ('range', 'TS', 2, 'gp'): (
-        [[0.6931656540195079, 0.663384716182645], [0.6464394940496405, 0.627307713546643], [0.7706770897406447, 0.9110390369696209], [0.4593001304067962, 0.480901504643945]],
-        [-0.012697461334437124, -0.002902337826732113, -0.1258759514813253, -0.0339809048996208],
+        [[0.5510785093921181, 0.9904528570315533], [0.40598596709846446, 0.6335385120241751], [0.5428556066457104, 0.7041300376571447], [0.4377899056746175, 0.4289096840255223]],
+        [-0.15484674580739968, -0.03876627675151384, -0.014108546434308143, -0.055584010921296084],
     ),
     ('range', 'UCB', 1, 'gp'): (
         [[0.8622751162317551, 0.7418882012536725], [0.628456790743723, 0.8120445187719508]],
@@ -314,12 +310,12 @@ REFERENCE = {
         [[-0.0004956148773541345, -0.47761681063752837], [-0.011097199652762442, -0.5801610413550555], [-0.03603271600776304, -0.41358360793052307], [-0.015164466097613467, -0.3681301163887558]],
     ),
     ('range_unified', 'TS', 1, 'gp'): (
-        [[0.2814691872358498, 0.14946697106185713], [0.34299790623066784, 0.269140401469671]],
-        [[-0.011097199652762442, -0.5801610413550555], [-0.009014965531708271, -0.39687665783136944]],
+        [[0.6148658656827797, 0.6555050349128693], [0.01226513807107299, 0.07066759161587732]],
+        [[-0.2975614332801315, -0.0271905326844826], [-0.08867797727321575, -1.0057452475862654]],
     ),
     ('range_unified', 'TS', 2, 'gp'): (
-        [[0.2814691872358498, 0.14946697106185713], [0.26206897230045756, 0.28571148417546444], [0.16966411619214672, 0.3712037028160038], [0.11693077225284154, 0.4431216427222301]],
-        [[-0.011097199652762442, -0.5801610413550555], [-0.0014209701944036587, -0.4536405137184817], [-0.021144191803499066, -0.48027637279534857], [-0.05500338826095781, -0.49495097328588616]],
+        [[0.6148658656827797, 0.6555050349128693], [0.36776228116590703, 0.24010263105940455], [0.7565789434332547, 0.7748688459482108], [0.4377899056746175, 0.4289096840255223]],
+        [[-0.2975614332801315, -0.0271905326844826], [-0.013965912777344406, -0.4061010005520328], [-0.5321095313769593, -0.0006617419954938069], [-0.06727372371139398, -0.20057413401125415]],
     ),
     ('discrete_multi', 'EHVI', 1, 'gp'): (
         [4, 17],
@@ -369,14 +365,6 @@ REFERENCE = {
         [[0.36915688268789115, 0.39058979865232757], [0.24392168541812498, 0.4151960233189085], [0.3325047207433659, 0.2678259112621364], [0.24953997593477328, 0.32733301391499003]],
         [[-0.03396385417699786, -0.27421717283677915], [-0.02732667202853759, -0.3682089632915041], [-0.007124792057266353, -0.40679416005176405], [-0.00598060666331663, -0.4291076168135533]],
     ),
-    ('range_multi', 'TS', 1, 'gp'): (
-        [[0.36915688268789115, 0.39058979865232757], [0.8539992203825864, 0.8447358871263595]],
-        [[-0.03396385417699786, -0.27421717283677915], [-0.7185258336587499, -0.019790726149804094]],
-    ),
-    ('range_multi', 'TS', 2, 'gp'): (
-        [[0.36915688268789115, 0.39058979865232757], [0.7376552079735929, 0.7436941839077696], [0.6353716018471848, 0.2525650755047475], [0.4613800747509692, 0.7733130959484819]],
-        [[-0.03396385417699786, -0.27421717283677915], [-0.48154154908812674, -0.0001921572067642768], [-0.14851785112261015, -0.2605811737706779], [-0.3185381323929103, -0.08384496169345924]],
-    ),
     # Generator mode, recorded with 64c02431 (see the module docstring).
     ('discrete', 'EI', 2, 'generator'): (
         [4, 17, 12, 20],
@@ -391,8 +379,8 @@ REFERENCE = {
         [-0.07434885683834733, -0.08581630805658466, -0.014481371719651996, -0.022994781662029798],
     ),
     ('range', 'TS', 1, 'generator'): (
-        [[0.9045437744185014, 0.5326199855365639], [0.4653354003265996, 0.6197647027348296]],
-        [-0.09728697688615996, -0.01852519787939337],
+        [[0.7408723486609449, 0.7475633286285285], [0.6435787312614211, 0.6380599666343291]],
+        [-0.04161995457318192, -0.0033476668785614033],
     ),
     ('discrete_multi', 'EHVI', 2, 'generator'): (
         [4, 21, 12, 17],
@@ -410,10 +398,6 @@ REFERENCE = {
         [[0.2886262990454739, 0.2088484700767691], [0.9429974478333368, 0.8232222949080918], [0.38778413404848155, 0.48470246241964166], [0.47151744793960704, 0.20645475908146638]],
         [[-0.003185439392972944, -0.5057106702707299], [-0.8088292620832178, -0.04260951934178915], [-0.07406971346133323, -0.20158311699321002], [-0.05096616774832965, -0.3729939607272562]],
     ),
-    ('range_multi', 'TS', 2, 'generator'): (
-        [[0.38977302249907764, 0.37059760462550984], [0.16035196441985033, 0.8945732840297316], [0.5203376340912038, 0.15990252231111524], [0.6248990844438007, 0.862797536437043]],
-        [[-0.034080280059938454, -0.273709652935351], [-0.4235114887682528, -0.3685862403186709], [-0.08119999189192868, -0.4009598354896097], [-0.5160701441801091, -0.028373523299265357]],
-    ),
 }
 
 
@@ -427,18 +411,11 @@ def _sanity(case, chosen, fx, distinct):
         assert np.all(chosen >= MIN_X) and np.all(chosen <= MAX_X)
         # the acquisition function must have taken part in every choice
         assert len(distinct) == n
-        if _ties_expected(case):
-            assert all(d == 1 for d in distinct), (
-                f"{_case_id(case)}: distinct finite scores per step {distinct}, "
-                "expected exactly one (the scores tie, issue #144); if the "
-                "scores no longer tie, remove the case from _ties_expected"
-            )
-        else:
-            assert all(d > 1 for d in distinct), (
-                f"{_case_id(case)}: distinct finite scores per step {distinct}; "
-                "in some step the acquisition function did not take part in "
-                "the choice (all samples tied, or no score was finite)"
-            )
+        assert all(d > 1 for d in distinct), (
+            f"{_case_id(case)}: distinct finite scores per step {distinct}; "
+            "in some step the acquisition function did not take part in "
+            "the choice (all samples tied, or no score was finite)"
+        )
     else:
         n_cand = grid_X().shape[0]
         assert np.all((0 <= chosen) & (chosen < n_cand))

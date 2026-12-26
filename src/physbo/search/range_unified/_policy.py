@@ -199,6 +199,16 @@ class Policy(_UnifiedObjectiveMethods, range_single.Policy):
             shape (test.X.shape[0],), with larger values preferred. Empty test
             data skips the callable. Under MPI, the callable evaluates local
             points and must not perform collective communication.
+            Built-in TS fixes one posterior function sample per proposal
+            (one per virtual-observation model for later batch points).
+            For a GP, ``ThompsonSampling(num_basis=1000)`` controls the
+            number of random features used to approximate the prior sample;
+            the data correction uses the exact kernel. Kernels without
+            ``rand_expans`` raise ``ValueError``. The ``num_rand_basis``
+            argument selects a BLM instead. User callables are not fixed.
+            Samples are not saved in checkpoints. When resuming at a step
+            boundary, supply the same score settings and restore the state
+            of any explicitly supplied random number generator.
             training contains unified targets of shape (N, 1).
         interval: int, optional
             The interval number of learning the hyper parameter.

@@ -80,6 +80,18 @@ PIスコアは、現在得られている :math:`y` の最大値 :math:`y_{\max}
 :math:`\beta` を大きくすると予測の不確かさ :math:`\sigma_c (\mathbf{x})` を重視した探索的な選択になり、
 :math:`\beta = 0` のときは予測平均 :math:`\mu_c (\mathbf{x})` を貪欲に最大化する選択になります。
 
+``range`` と ``range_unified`` の組み込み TS は、最適化器の 1 回の呼び出し中、
+逐次実行でも事後関数サンプルを 1 本に固定します。バッチの 2 点目以降は、仮想観測を加えた
+モデルごとに 1 本を固定します。BLM は重みをサンプルします。GP はランダム特徴で
+事前サンプルを近似し、データによる補正は厳密なカーネルで行います
+(pathwise conditioning; `Wilson et al., ICML 2020 <https://proceedings.mlr.press/v119/wilson20a.html>`_)。
+``physbo.search.score.ThompsonSampling(num_basis=1000)`` で正の特徴数を指定できます。
+これは GP を BLM に置き換える ``num_rand_basis`` とは別の設定です。
+``rand_expans`` のないカーネルは ``ValueError`` になります。
+固定するのは組み込みの ``ThompsonSampling`` とそのサブクラスだけで、利用者の callable の
+動作は変えません。直接の ``get_score("TS", xs=...)`` は、呼び出しごとに渡した点集合で
+新しい同時サンプルを引く従来の動作を保ちます。
+
 .. note::
 
    獲得関数は ``bayes_search`` の ``score`` 引数、または ``get_score`` の ``mode`` 引数で選択します。
@@ -118,6 +130,10 @@ PIスコアは、現在得られている :math:`y` の最大値 :math:`y_{\max}
    多目的最適化( ``discrete_multi`` / ``range_multi`` )では、callableは
    ``score(predictor_list, training, test, pareto)`` として呼び出されます。
    組み込みクラスは ``physbo.search.score_multi`` にあります。
+   Thompson sampling( ``"TS"`` )が使えるのは ``discrete_multi`` だけです。
+   多目的のThompson samplingは、候補点の集合の上で事後サンプルのパレートフロントを求め、その中から1点を選びます。
+   ``range_multi`` はスコアを1点ずつ評価するため、 ``range_multi`` の ``bayes_search`` に指定すると ``ValueError`` になります。
+   連続空間では ``"EHVI"`` か ``"HVPI"`` を使うか、 ``range_unified`` で ``physbo.search.unify.ParEGO`` と ``score="TS"`` を組み合わせてください。
 
 
 - ステップ３：実験

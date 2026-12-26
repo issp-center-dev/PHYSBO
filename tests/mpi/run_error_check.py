@@ -556,12 +556,103 @@ def check_helpers():
     log("helpers: OK")
 
 
+class GaussWithoutExpansion(physbo.gp.cov.Gauss):
+    """The Gaussian kernel, without its expansion in random features."""
+
+    @property
+    def rand_expans(self):
+        raise AttributeError("rand_expans")
+
+
+def expect_value_error_everywhere(label, run):
+    """run() must raise a ValueError on every process, whatever its message
+    and whichever process raised it first."""
+    try:
+        run()
+        name = None
+    except Exception as e:
+        name = type(e).__name__
+    for rank, raised in enumerate(comm.allgather(name)):
+        if raised is None:
+            raise AssertionError(f"{label}: no exception on rank {rank}")
+        if raised != "ValueError":
+            raise AssertionError(f"{label}: rank {rank} raised {raised}")
+    log(f"{label}: ValueError on every process")
+
+
+def check_thompson_sampling_without_random_features():
+    """Thompson sampling in range and range_unified with a Gaussian process
+    whose kernel has no rand_expans (issue #163): the posterior sample of a
+    proposal cannot be drawn, which is a ValueError on every process, not
+    on some of them with the others left waiting."""
+    for name, make, kwargs in [
+        ("range", range_single, {}),
+        ("range_unified", range_unified, {"unify_method": unify()}),
+    ]:
+        policy = make()
+        model = physbo.gp.core.Model(
+            lik=physbo.gp.lik.Gauss(),
+            mean=physbo.gp.mean.Const(),
+            cov=GaussWithoutExpansion(num_dim=2),
+        )
+        predictor = physbo.gp.Predictor(policy.config, model)
+        expect_value_error_everywhere(
+            f"{name} bayes_search, TS with a kernel without rand_expans",
+            lambda: policy.bayes_search(
+                max_num_probes=1,
+                simulator=None,
+                score="TS",
+                predictor=predictor,
+                is_disp=False,
+                **kwargs,
+            ),
+        )
+
+
+def check_function_samples_for_marginal_scores():
+    """Thompson sampling in range and range_unified with a Gaussian process
+    (issue #163): the function samples for the second point of a step, one
+    for each model with virtual observations, are drawn on rank 0 and
+    broadcast. An exception raised there while they are drawn (in the first
+    of them, or in a later one) is raised on every process. The sample of
+    the first point is drawn before, without error."""
+    num_models = 3
+    for name, make, simulator, kwargs in [
+        ("range", range_single, lambda x: f(np.atleast_2d(x)), {}),
+        ("range_unified", range_unified, f_multi, {"unify_method": unify()}),
+    ]:
+        # call 1 is the sample of the first point; calls 2 to 4 are those
+        # of the three models of the second point
+        for which, after in [("first", 1), ("second", 2), ("last", num_models)]:
+            policy = make()
+            policy.config.search.multi_probe_num_sampling = num_models
+            with patched(
+                physbo.gp.Predictor, "draw_function_sample", on_rank=0, after=after
+            ):
+                expect_raised_everywhere(
+                    f"{name} bayes_search, TS function samples for marginal "
+                    f"scores ({which} of {num_models})",
+                    lambda: policy.bayes_search(
+                        max_num_probes=1,
+                        simulator=simulator,
+                        score="TS",
+                        num_rand_basis=0,
+                        num_search_each_probe=2,
+                        is_disp=False,
+                        **kwargs,
+                    ),
+                    failing_rank=0,
+                )
+
+
 def main():
     log(f"running on {comm.size} MPI process(es)")
     check_helpers()
     check_simulator()
     check_scores()
     check_fit()
+    check_thompson_sampling_without_random_features()
+    check_function_samples_for_marginal_scores()
     log("all MPI checks passed")
 
 
