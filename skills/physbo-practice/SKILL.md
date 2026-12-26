@@ -25,18 +25,23 @@ from physbo import api
 
 req = {"space": [{"name": "U", "values": [0, 2, 4, 6, 8]},
                  {"name": "n", "values": [0.6, 0.8, 1.0]}],
-       "direction": "minimize", "seed": 0, "observations": []}
-while len(req["observations"]) < budget:
+       "direction": "minimize", "seed": 0, "observations": [], "excluded": []}
+while len(req["observations"]) + len(req["excluded"]) < budget:   # failed evaluations count too
     r = api.suggest(req)                      # {"status": "ok", "mode": "random"|"bayes", "suggestions": [...]}
+    if r["status"] != "ok" or not r["suggestions"]:
+        break                                 # see r["issues"], or no candidate is left
     for s in r["suggestions"]:
         y, ok = my_simulation(**s["params"])  # your code
-        if ok:                                # pass only valid results
+        if ok:
             req["observations"].append({"index": s["index"], "value": y})
-    req["seed"] += 1
+        else:                                 # failed: never propose it again
+            req["excluded"].append(s["index"])
 ```
 
 - The first `num_random_initial` suggestions (default 5) are uniformly random. Bayesian suggestions start after that.
-- Already-observed candidates are never suggested again. When all candidates are used, `suggestions` is empty.
+- Put the index of a failed or non-converged evaluation in `excluded`. If it is in neither list, the same candidate is proposed again.
+- Keep `seed` fixed during a run. Each `suggest` call derives its own random stream from `seed` and the number of candidates already observed or excluded.
+- Observed and excluded candidates are never suggested again. When all candidates are used, `suggestions` is empty.
 - `api.predict(req)` gives the surrogate's mean and std on every candidate, in your units and sign convention.
 - Every result has `provenance` (PHYSBO/NumPy/SciPy versions, seed, API schema version). Store it with your data.
 - Each candidate may be observed once; average repeated evaluations yourself. `api.validate(req)` reports duplicates, `x` values that are not candidates, and out-of-range options (`seed` must be in [0, 2**32 - 1]) before anything runs.
@@ -64,7 +69,7 @@ policy.bayes_search(max_num_probes=30, simulator=sim, score="EI", interval=1)
 |---|---|---|
 | `interval` | Re-learn GP hyperparameters every `interval` steps. `0` = only at the first step, `<0` = never | For short runs (tens of evaluations) use `1`; see `physbo-search-pitfalls` |
 | `num_rand_basis` | `0` = exact GP; `>0` = random-feature approximation (Bayesian linear model) | Use a few thousand when there are many observations (exact GP training is cubic in the number of observations) |
-| `score` | Acquisition: `EI`, `PI`, `TS` | `EI` is a robust default; `TS` is cheap and stochastic |
+| `score` | Acquisition: `EI`, `PI`, `TS` | `EI` is a robust default; `TS` is stochastic, and cheap only with `num_rand_basis > 0`: with the exact GP (`num_rand_basis=0`, the default) it builds the full candidate-by-candidate posterior covariance in discrete search, so its memory grows with the square of the number of candidates |
 | feature scaling | Features enter a stationary kernel | Scale each axis to a comparable range (`physbo.api` uses min-max scaling to [0, 1] by default) |
 
 ## 5. Record for reproducibility
