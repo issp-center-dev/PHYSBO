@@ -7,6 +7,8 @@
 
 import asyncio
 import json
+import sys
+import types
 
 import numpy as np
 import pytest
@@ -33,7 +35,7 @@ def _loop(budget, seed=0, **extra):
             {
                 "space": SPACE,
                 "direction": "minimize",
-                "seed": seed + len(obs),
+                "seed": seed,
                 "observations": obs,
                 **extra,
             }
@@ -105,7 +107,7 @@ def test_deterministic_and_restores_global_rng():
 
 
 def test_beats_random_sampling_on_branin_grid():
-    # 225 candidates, 25 evaluations: uniform random sampling has a median best-rank of about 4.
+    # 225 candidates, 25 evaluations: uniform random sampling has a median best-rank of 5.
     vals = np.sort(F)
     ranks = [
         int((vals < min(o["value"] for o in _loop(25, seed=s))).sum()) for s in range(3)
@@ -321,6 +323,10 @@ def test_schema_agrees_with_validate_when_jsonschema_is_available():
         {"space": SPACE, "observations": [{"value": 1.0}]},
         {"space": SPACE, "observations": [{"index": 0, "x": [0.0, 0.0], "value": 1}]},
         {"space": SPACE, "seed": -1},
+        {"space": SPACE, "excluded": 0},
+        {"space": SPACE, "excluded": [-1]},
+        {"space": SPACE, "excluded": [2, 2]},
+        {"space": SPACE, "excluded": [2, 3]},
         {"space": SPACE},
     ]
     for req in cases:
@@ -372,3 +378,106 @@ def test_subnormal_objective_spread_is_a_numerical_failure():
         assert result["issues"][0]["code"] == "NUMERICAL_FAILURE"
     # without standardisation the values are used as given; the result must still be strict JSON
     json.dumps(api.predict({**req, "standardize": False}), allow_nan=False)
+
+
+# ---------------------------------------------------------------- failed evaluations and seeds
+def test_failed_candidates_are_never_proposed_again():
+    # the loop documented in skills/physbo-practice/SKILL.md, with part of the domain failing
+    failing = np.array([x > 5.0 and y < 10.0 for x in GX for y in GY])
+    req = {
+        "space": SPACE,
+        "direction": "minimize",
+        "seed": 0,
+        "observations": [],
+        "excluded": [],
+    }
+    proposed = []
+    while len(req["observations"]) + len(req["excluded"]) < 40:
+        r = api.suggest(req)
+        assert r["status"] == "ok", r
+        assert r["n_observed"] == len(req["observations"])
+        assert r["n_excluded"] == len(req["excluded"])
+        assert r["n_remaining"] == len(F) - len(proposed)
+        i = r["suggestions"][0]["index"]
+        proposed.append(i)
+        if failing[i]:
+            req["excluded"].append(i)
+        else:
+            req["observations"].append({"index": i, "value": F[i]})
+    assert len(set(proposed)) == 40
+    assert req["excluded"] and r["mode"] == "bayes"
+
+
+def test_all_failing_candidates_exhaust_the_set():
+    req = {"candidates": [[0.0], [1.0], [2.0]], "excluded": []}
+    for _ in range(3):
+        r = api.suggest(req)
+        assert r["status"] == "ok" and r["mode"] == "random"
+        req["excluded"].append(r["suggestions"][0]["index"])
+    assert sorted(req["excluded"]) == [0, 1, 2]
+    r = api.suggest(req)
+    assert r["status"] == "ok" and r["suggestions"] == [] and r["n_remaining"] == 0
+
+
+def test_excluded_candidates_do_not_change_the_prediction():
+    obs = _loop(12)
+    req = {"space": SPACE, "direction": "minimize", "observations": obs}
+    free = next(i for i in range(len(F)) if i not in {o["index"] for o in obs})
+    p, q = api.predict(req), api.predict({**req, "excluded": [free]})
+    assert p["status"] == "ok" and p["mean"] == q["mean"] and p["std"] == q["std"]
+
+
+@pytest.mark.parametrize(
+    "excluded,code",
+    [
+        (3, "EXCLUDED_INVALID"),
+        ([-1], "EXCLUDED_INDEX"),
+        ([len(F)], "EXCLUDED_INDEX"),
+        ([True], "EXCLUDED_INDEX"),
+        ([1.5], "EXCLUDED_INDEX"),
+        ([2, 2], "EXCLUDED_DUPLICATE"),
+        ([0], "EXCLUDED_OBSERVED"),
+    ],
+)
+def test_bad_excluded_lists_are_structured_issues(excluded, code):
+    req = {
+        "space": SPACE,
+        "observations": [
+            {"x": [GX[0], GY[0]], "value": 1.0},  # row 0
+            {"index": 1, "value": 2.0},
+        ],
+        "excluded": excluded,
+    }
+    assert _codes(api.validate(req)) == {code}
+    for result in (api.suggest(req), api.predict(req)):
+        assert result["status"] == "failed" and result["issues"][0]["code"] == code
+
+
+def test_initial_points_with_a_fixed_seed_are_not_neighbours():
+    # With one suggestion per call, 5 uniformly random points out of 225 rarely have consecutive
+    # indices: 80 successive pairs are expected to contain about 0.7 of them.
+    adjacent = 0
+    for seed in range(20):
+        idx = [o["index"] for o in _loop(5, seed=seed)]
+        assert len(set(idx)) == 5
+        adjacent += int((np.abs(np.diff(idx)) <= 1).sum())
+    assert adjacent <= 4
+
+
+def test_random_stream_depends_on_the_number_of_tried_candidates():
+    seeds = {api._call_seed(0, n) for n in range(100)}
+    assert len(seeds) == 100 and all(0 <= s <= api.SEED_MAX for s in seeds)
+    assert api._call_seed(0, 3) == api._call_seed(0, 3) != api._call_seed(1, 3)
+
+
+def test_mcp_import_failure_shows_the_original_error(monkeypatch):
+    from physbo import mcp_server
+
+    monkeypatch.setitem(sys.modules, "mcp", types.ModuleType("mcp"))
+    monkeypatch.setitem(sys.modules, "mcp.server", types.ModuleType("mcp.server"))
+    monkeypatch.setitem(sys.modules, "mcp.server.fastmcp", None)
+    with pytest.raises(SystemExit) as info:
+        mcp_server.build_server()
+    message = str(info.value)
+    assert "physbo[mcp]" in message and "<2" in message
+    assert str(info.value.__cause__) in message

@@ -25,8 +25,14 @@ Conventions
   or as ``space`` (named axes with explicit ``values``; the candidate set is their Cartesian product
   in row-major order).
 * ``observations`` refer to candidates by ``index`` (row of the candidate set) or by ``x`` (exact
-  feature vector). Only *valid* evaluations should be passed; failed or non-converged evaluations
-  must be left out by the caller. Each candidate may be observed at most once.
+  feature vector). Only *valid* evaluations should be passed. Each candidate may be observed at most
+  once.
+* ``excluded`` lists the indices of candidates that must not be proposed although they have no valid
+  value, typically failed or non-converged evaluations. They are not used for training. A failed
+  candidate that is merely left out of ``observations`` would be proposed again.
+* ``seed`` identifies a whole run. ``suggest`` derives the random stream of each call from ``seed``
+  and the number of candidates already observed or excluded, so the caller keeps the same ``seed``
+  between calls.
 * ``direction`` is ``"maximize"`` (PHYSBO's native convention) or ``"minimize"``.
 * By default, features are min-max scaled to [0, 1] per axis and observed values are standardised
   (zero mean, unit variance) before fitting the Gaussian process. Both can be switched off.
@@ -85,8 +91,23 @@ _COMMON_PROPERTIES: dict[str, Any] = {
         "description": "Valid evaluations so far, each with 'index' or 'x' (exact match) and a finite 'value'. "
         "Each candidate may be observed at most once.",
     },
+    "excluded": {
+        "type": "array",
+        "items": {"type": "integer", "minimum": 0},
+        "uniqueItems": True,
+        "description": "Indices of candidates that must not be proposed although they have no valid value, "
+        "e.g. failed or non-converged evaluations. They are not used for training and must not also appear "
+        "in 'observations'.",
+    },
     "direction": {"enum": ["maximize", "minimize"], "default": "maximize"},
-    "seed": {"type": "integer", "minimum": 0, "maximum": SEED_MAX, "default": 0},
+    "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": SEED_MAX,
+        "default": 0,
+        "description": "Seed of the whole run; keep it unchanged between calls. Each suggest call derives its "
+        "own random stream from the seed and the number of candidates already observed or excluded.",
+    },
     "scale_features": {"type": "boolean", "default": True},
     "standardize": {"type": "boolean", "default": True},
     "num_rand_basis": {
@@ -147,6 +168,7 @@ def schema() -> dict[str, Any]:
                 "suggestions": {"type": "array"},
                 "n_candidates": {"type": "integer"},
                 "n_observed": {"type": "integer"},
+                "n_excluded": {"type": "integer"},
                 "n_remaining": {"type": "integer"},
                 "provenance": {"type": "object"},
             },
@@ -403,7 +425,7 @@ def validate(request: dict[str, Any], *, kind: str = "suggest") -> list[dict[str
                     "OBSERVATION_VALUE",
                     "each observation needs a finite numeric 'value'",
                     f,
-                    "leave failed / non-converged evaluations out instead of passing NaN",
+                    "list the index of a failed / non-converged evaluation in 'excluded' instead of passing NaN",
                 )
             )
             continue
@@ -433,8 +455,49 @@ def validate(request: dict[str, Any], *, kind: str = "suggest") -> list[dict[str
             issues.append(
                 _issue("OBSERVATION_X", f"'x' must be {dim} finite numbers", f)
             )
+    excluded = request.get("excluded", [])
+    excluded_ok = isinstance(excluded, list)
+    if not excluded_ok:
+        issues.append(
+            _issue(
+                "EXCLUDED_INVALID",
+                "'excluded' must be a list of candidate indices",
+                "excluded",
+            )
+        )
+        excluded = []
+    first_excluded: dict[int, int] = {}
+    for i, e in enumerate(excluded):
+        f = f"excluded[{i}]"
+        if not isinstance(e, int) or isinstance(e, bool) or not 0 <= e < n:
+            excluded_ok = False
+            issues.append(
+                _issue("EXCLUDED_INDEX", f"index must be an integer in [0, {n})", f)
+            )
+        elif e in first_excluded:
+            issues.append(
+                _issue(
+                    "EXCLUDED_DUPLICATE",
+                    f"candidate {e} is also listed in excluded[{first_excluded[e]}]",
+                    f,
+                )
+            )
+        else:
+            first_excluded[e] = i
     if obs_ok:
-        issues.extend(_resolve_observations(request, n)[1])
+        idx, ref_issues = _resolve_observations(request, n)
+        issues.extend(ref_issues)
+        if excluded_ok:
+            for i in idx:
+                if i in first_excluded:
+                    issues.append(
+                        _issue(
+                            "EXCLUDED_OBSERVED",
+                            f"candidate {i} is both observed and excluded",
+                            f"excluded[{first_excluded[i]}]",
+                            "keep it in 'observations' if its value is valid, otherwise only in 'excluded'",
+                        )
+                    )
 
     if request.get("direction", "maximize") not in ("maximize", "minimize"):
         issues.append(
@@ -578,12 +641,21 @@ def _isolated_rng(seed: int):
         np.random.set_state(state)
 
 
+def _call_seed(seed: int, n_tried: int) -> int:
+    """Seed of one :func:`suggest` call, derived from the run's ``seed`` and the number of candidates tried.
+
+    Reusing ``seed`` itself in every call would draw the same position from a list of remaining candidates
+    that is only slightly shorter each time, i.e. neighbouring candidates of a grid.
+    """
+    return int(np.random.SeedSequence([seed, n_tried]).generate_state(1)[0])
+
+
 def _failed(issues: list[dict[str, Any]]) -> dict[str, Any]:
     return {"status": "failed", "issues": issues}
 
 
 def suggest(request: dict[str, Any]) -> dict[str, Any]:
-    """Next candidate(s) to evaluate. Never returns an already-observed candidate.
+    """Next candidate(s) to evaluate. Never returns an observed or excluded candidate.
 
     Returns ``{"status": "ok", "mode": "random"|"bayes", "suggestions": [{index, x, params?}], ...}`` or
     ``{"status": "failed", "issues": [...]}``.
@@ -600,18 +672,28 @@ def suggest(request: dict[str, Any]) -> dict[str, Any]:
     except ValueError as exc:
         return _failed([_issue("OBSERVATION_REF", str(exc), "observations")])
     n = X.shape[0]
-    k = min(int(request.get("num_suggestions", 1)), n - len(idx))
-    base = {"n_candidates": n, "n_observed": len(idx), "n_remaining": int(n - len(idx))}
+    excluded = np.array(request.get("excluded", []), dtype=int)
+    n_tried = len(idx) + len(excluded)
+    k = min(int(request.get("num_suggestions", 1)), n - n_tried)
+    base = {
+        "n_candidates": n,
+        "n_observed": len(idx),
+        "n_excluded": len(excluded),
+        "n_remaining": n - n_tried,
+    }
     if k <= 0:
         return {
             "status": "ok",
             "mode": "random",
             "suggestions": [],
             **base,
-            "message": "all candidates have been observed",
+            "message": "all candidates have been observed or excluded",
             "provenance": _provenance(request),
         }
-    seed = int(request.get("seed", 0))
+    seed = _call_seed(int(request.get("seed", 0)), n_tried)
+    # A non-finite value consumes the candidate without entering the training data.
+    tried = np.concatenate([idx, excluded])
+    values = np.concatenate([t, np.full(len(excluded), np.nan)])
     score = str(request.get("score", "EI"))
     n_init = int(request.get("num_random_initial", 5))
     log = io.StringIO()
@@ -620,7 +702,7 @@ def suggest(request: dict[str, Any]) -> dict[str, Any]:
             over="ignore", invalid="ignore"
         ):
             policy = physbo.search.discrete.Policy(
-                test_X=Xs, initial_data=(idx, t) if len(idx) else None
+                test_X=Xs, initial_data=(tried, values) if n_tried else None
             )
             policy.set_seed(seed)
             if len(idx) < max(n_init, 1):
@@ -651,10 +733,10 @@ def suggest(request: dict[str, Any]) -> dict[str, Any]:
                 )
     except (np.linalg.LinAlgError, FloatingPointError, ValueError) as exc:
         return _numerical_failure(f"{type(exc).__name__}: {exc}")
-    observed = set(idx.tolist())
+    unavailable = set(tried.tolist())
     if (
         len(set(actions.tolist())) != len(actions)
-        or any(not 0 <= a < n or a in observed for a in actions.tolist())
+        or any(not 0 <= a < n or a in unavailable for a in actions.tolist())
     ):
         return _numerical_failure("PHYSBO returned an invalid suggestion")
     return {
@@ -670,7 +752,8 @@ def predict(request: dict[str, Any]) -> dict[str, Any]:
     """Posterior mean and standard deviation of the objective on every candidate.
 
     Values are returned in the caller's units and sign convention (standardisation is undone).
-    Requires at least two observations.
+    Requires at least two observations. ``excluded`` is accepted, so that a ``suggest`` request can be
+    reused, but it does not affect the result.
     """
     import physbo
 

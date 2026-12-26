@@ -26,8 +26,10 @@ PHYSBO: Bayesian optimisation over a finite candidate set (ask-tell).
 1. get_schema() once to see the request format.
 2. validate_request(request) to check a request without running anything.
 3. suggest_next(request) -> candidates to evaluate next; evaluate them yourself (simulation/experiment).
-4. Append each *valid* result to request['observations'] as {index, value} and call suggest_next again.
-   Leave failed or non-converged evaluations out (do not pass NaN or a huge penalty).
+4. Append each *valid* result to request['observations'] as {index, value}, append the index of each
+   failed or non-converged evaluation to request['excluded'] (do not pass NaN or a huge penalty), and call
+   suggest_next again. A failed candidate that is in neither list is proposed again.
+   Keep request['seed'] unchanged during a run; every call derives its own random stream from it.
 5. predict_posterior(request) for the surrogate's mean/std on every candidate.
 PHYSBO maximises by default; set direction='minimize' for losses/energies.
 """
@@ -38,7 +40,8 @@ def build_server() -> Any:
         from mcp.server.fastmcp import FastMCP
     except ImportError as exc:  # pragma: no cover - depends on optional extra
         raise SystemExit(
-            'the MCP server needs the optional extra: pip install "physbo[mcp]"'
+            'the MCP server needs the optional extra: pip install "physbo[mcp]" '
+            f"(mcp>=1.2,<2 on Python 3.10 or later). The import failed with: {exc}"
         ) from exc
 
     server = FastMCP("physbo", instructions=INSTRUCTIONS)
@@ -78,12 +81,12 @@ def build_server() -> Any:
 
     @server.tool()
     def suggest_next(request: dict[str, Any]) -> dict[str, Any]:
-        """Next candidate(s) to evaluate given the candidate set and the valid observations so far.
+        """Next candidate(s) to evaluate given the candidate set and the evaluations so far.
 
-        Request: {candidates | space, observations?, direction?, num_suggestions?, score? (EI|PI|TS),
+        Request: {candidates | space, observations?, excluded?, direction?, num_suggestions?, score? (EI|PI|TS),
         num_random_initial?, seed?, scale_features?, standardize?, num_rand_basis?}.
         Result: {status, mode (random|bayes), suggestions: [{index, x, params?}], n_candidates,
-        n_observed, n_remaining, provenance} or {status: failed, issues}.
+        n_observed, n_excluded, n_remaining, provenance} or {status: failed, issues}.
         """
         return api.suggest(request)
 
