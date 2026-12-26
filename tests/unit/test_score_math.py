@@ -17,6 +17,7 @@ implementation in physbo.search.score):
 
 import numpy as np
 import pytest
+from scipy.integrate import trapezoid
 
 physbo = pytest.importorskip("physbo")
 
@@ -55,7 +56,7 @@ def ei_by_integration(fmean, fstd, fmax):
     density = np.exp(-0.5 * ((x - fmean) / fstd) ** 2) / (
         fstd * np.sqrt(2 * np.pi)
     )
-    return np.trapezoid(np.maximum(x - fmax, 0.0) * density, x)
+    return trapezoid(np.maximum(x - fmax, 0.0) * density, x)
 
 
 def pi_by_integration(fmean, fstd, fmax):
@@ -65,7 +66,7 @@ def pi_by_integration(fmean, fstd, fmax):
     density = np.exp(-0.5 * ((x - fmean) / fstd) ** 2) / (
         fstd * np.sqrt(2 * np.pi)
     )
-    return np.trapezoid(density, x)
+    return trapezoid(density, x)
 
 
 @pytest.mark.parametrize(
@@ -112,6 +113,22 @@ def test_EI_vectorized():
         assert res[i] == pytest.approx(
             ei_by_integration(fmean[i], fstd[i], 1.0), rel=1e-6, abs=1e-12
         )
+
+
+@pytest.mark.parametrize(
+    "acquisition, expected",
+    [
+        (score.EI, [0.0, 0.0, 2.0, 1.0 / np.sqrt(2.0 * np.pi)]),
+        (score.PI, [0.0, 0.0, 1.0, 0.5]),
+    ],
+)
+def test_zero_variance_improvement(acquisition, expected):
+    # A point mass at fmax cannot improve on it, unlike a Gaussian
+    # with the same mean and positive variance.
+    predictor = FakePredictor(fmean=[0.0, 1.0, 3.0, 1.0], fcov=[0.0, 0.0, 0.0, 1.0])
+    with np.errstate(divide="raise", invalid="raise"):
+        result = acquisition(predictor, None, None, fmax=1.0)
+    np.testing.assert_allclose(result, expected)
 
 
 def test_EI_properties():

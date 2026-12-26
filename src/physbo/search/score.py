@@ -94,6 +94,18 @@ def score(mode, predictor, test, training=None, **kwargs):
     return score_fn(predictor, training, test)
 
 
+def _standardized_improvement(delta, fstd):
+    if np.all(fstd != 0):
+        return delta / fstd
+
+    # A point mass improves with probability 1 only for a strict gain.
+    # Use the CDF endpoints so a tie gives zero for both PI and EI.
+    delta, fstd = np.broadcast_arrays(delta, fstd)
+    z = np.where(delta > 0, np.inf, -np.inf)
+    z[np.isnan(delta)] = np.nan
+    return np.divide(delta, fstd, out=z, where=fstd != 0)
+
+
 def EI(predictor, training, test, fmax=None):
     """
     Maximum expected improvement.
@@ -121,9 +133,9 @@ def EI(predictor, training, test, fmax=None):
     if fmax is None:
         fmax = np.max(predictor.get_post_fmean(training, training))
 
-    temp1 = fmean - fmax
-    temp2 = temp1 / fstd
-    score = temp1 * _norm_cdf(temp2) + fstd * _norm_pdf(temp2)
+    delta = fmean - fmax
+    z = _standardized_improvement(delta, fstd)
+    score = delta * _norm_cdf(z) + fstd * _norm_pdf(z)
     return score
 
 
@@ -154,8 +166,8 @@ def PI(predictor, training, test, fmax=None):
     if fmax is None:
         fmax = np.max(predictor.get_post_fmean(training, training))
 
-    temp = (fmean - fmax) / fstd
-    score = _norm_cdf(temp)
+    z = _standardized_improvement(fmean - fmax, fstd)
+    score = _norm_cdf(z)
     return score
 
 
