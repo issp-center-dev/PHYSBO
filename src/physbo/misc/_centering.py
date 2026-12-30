@@ -49,6 +49,9 @@ def min_max_scaling(X, low=0.0, high=1.0):
     X_normalized: numpy array
         Normalized N x d dimensional matrix.
     """
+    # Widen integer features before subtracting extrema to avoid overflow.
+    if np.issubdtype(X.dtype, np.integer):
+        X = X.astype(float)
     min_vals, max_vals = np.min(X, 0), np.max(X, 0)
     diff = max_vals - min_vals
     d = high - low

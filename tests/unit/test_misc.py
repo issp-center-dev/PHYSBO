@@ -323,3 +323,10 @@ def test_boolean_parser(value, expected):
 def test_boolean_parser_invalid(value):
     with pytest.raises(ValueError, match="Cannot parse boolean value"):
         set_config_module.boolean(value)
+
+
+@pytest.mark.parametrize("dtype", [np.int8, np.int64])
+def test_min_max_scaling_integer_features(dtype):
+    X = np.array([[-100, 2], [0, 2], [100, 2]], dtype=dtype)
+    scaled = physbo.misc.min_max_scaling(X, low=0, high=1)
+    np.testing.assert_allclose(scaled, [[0, 0.5], [0.5, 0.5], [1, 0.5]])
